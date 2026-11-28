@@ -30,6 +30,20 @@ h1{font-size:21px;margin:0 0 4px;font-weight:650}
 input,select{border:1px solid var(--line);border-radius:7px;padding:9px 11px;font-size:14px;font-family:inherit;outline:none;background:#fff}
 input:focus,select:focus{border-color:var(--brand)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn.sel{border-color:var(--brand);color:var(--brand);background:#f4f7fa}
+.btn.sel.on{background:var(--brand);color:#fff}
+.plan-item{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:10px;background:#fcfcfd}
+.plan-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.plan-name{font-size:14.5px;font-weight:600}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+.plan-cell{background:#f6f8fa;border-radius:6px;padding:7px 9px}
+.plan-cell .k{font-size:10.5px;color:var(--t3)}
+.plan-cell .v{font-size:13px;font-weight:600;margin-top:2px}
+.plan-ops{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.mini{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--t2)}
+.mini:hover{border-color:var(--brand);color:var(--brand)}
+.mini.done{background:#eaf4ef;border-color:#cfe3d7;color:var(--add)}
 .hint{font-size:11.5px;color:var(--t3)}
 .label{font-size:12.5px;color:var(--t2);margin-bottom:6px;display:block}
 .searchbar{display:flex;gap:10px;flex-wrap:wrap}
@@ -97,13 +111,22 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     <div class="hint" id="inputHint" style="margin-top:8px">支持指数代码、ETF基金代码、名称或拼音 · 输入后自动生成</div>
     <div class="chips" id="chips"></div>
     <div style="margin-top:14px" class="row">
-      <label class="label" style="margin:0">常规定投金额 ¥</label>
-      <input id="baseInput" type="number" min="0" step="100" value="1000" style="width:120px">
-      <span class="hint">低估×2 / 中估×1 / 高估×0.5</span>
+      <label class="label" style="margin:0">月定投金额 ¥</label>
+      <input id="baseInput" type="number" min="0" step="100" value="3000" style="width:120px">
+      <span class="hint">每月一次 · 低估×2 / 中估×1 / 高估×0.5</span>
     </div>
   </div>
 
   <div id="result"></div>
+
+  <div class="card" id="planCard">
+    <div class="spread" style="justify-content:space-between">
+      <div><h3 style="font-size:15px;margin:0">我的定投清单</h3>
+        <p class="chart-sub" style="margin:3px 0 0">选中指数后集中跟踪 · 月定投 ¥<span id="planBase">3000</span></p></div>
+      <span class="hint" id="planCount">0 个指数</span>
+    </div>
+    <div id="planList"></div>
+  </div>
 
   <div class="disclaimer">
     数据来源：baifenwei.com 公开估值页（近10年、周频样本），每周一个数据点。
@@ -153,6 +176,71 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   var $=function(id){return document.getElementById(id)};
   var cache={};
   var range='all';
+  var PLAN_KEY='indexValuationPlanV1';
+  var plan=loadPlan();
+
+  function loadPlan(){
+    try{var p=JSON.parse(localStorage.getItem(PLAN_KEY));if(p&&Array.isArray(p.items))return p}catch(e){}
+    return {items:[]};
+  }
+  function savePlan(){localStorage.setItem(PLAN_KEY,JSON.stringify(plan))}
+  function today(){return new Date().toISOString().slice(0,10)}
+  function addMonth(dateStr,n){
+    var d=new Date(dateStr+'T00:00:00');
+    var day=d.getDate();
+    d.setMonth(d.getMonth()+n);
+    if(d.getDate()<day)d.setDate(0);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function inPlan(key){return plan.items.some(function(x){return x.key===key})}
+  function togglePlan(key,name,code){
+    if(inPlan(key)){plan.items=plan.items.filter(function(x){return x.key!==key})}
+    else{plan.items.push({key:key,name:name,code:code,lastDate:''})}
+    savePlan();renderPlan();
+    if(currentSlug)render(cache[currentSlug]);
+  }
+  function markDone(key){
+    var it=plan.items.filter(function(x){return x.key===key})[0];
+    if(!it)return;
+    it.lastDate=today();savePlan();renderPlan();
+  }
+  function clearDone(key){
+    var it=plan.items.filter(function(x){return x.key===key})[0];
+    if(!it)return;
+    it.lastDate='';savePlan();renderPlan();
+  }
+  function renderPlan(){
+    var box=$('planList');if(!box)return;
+    $('planCount').textContent=plan.items.length+' 个指数';
+    $('planBase').textContent=$('baseInput').value||'3000';
+    if(!plan.items.length){box.innerHTML='<div class="hint" style="padding:14px 0">尚未选中指数。在上方分析结果点「加入定投清单」即可跟踪。</div>';return}
+    box.innerHTML=plan.items.map(function(it){
+      var d=cache[it.key];
+      var pct,grade,amt;
+      if(d){
+        var s=analyze(d);pct=s.cur;grade=s.grade;
+        amt=(Number($('baseInput').value)||0)*grade.mult;
+      }else{pct=null;grade={label:'待分析',c:'normal',mult:0};amt=0}
+      var next=it.lastDate?addMonth(it.lastDate,1):'';
+      return '<div class="plan-item">'+
+        '<div class="plan-head"><div><span class="plan-name" data-go="'+it.key+'" style="cursor:pointer;color:var(--brand)">'+esc(it.name)+'</span>'+
+        (it.code?'<span class="item-code">'+it.code+'</span>':'')+'</div>'+
+        '<span class="badge b-'+grade.c+'">'+grade.label+'</span></div>'+
+        '<div class="plan-grid">'+
+          '<div class="plan-cell"><div class="k">当前PE分位</div><div class="v">'+(pct===null?'—':num(pct)+'%')+'</div></div>'+
+          '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部(10年)</div></div>'+
+          '<div class="plan-cell"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
+          '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
+        '</div>'+
+        '<div class="plan-ops">'+
+          (it.lastDate
+            ? '<span class="hint">上次定投 '+it.lastDate+' · 周期每月</span><button class="mini" data-undo="'+it.key+'">撤销</button>'
+            : '<button class="mini" data-done="'+it.key+'">记录本次定投</button>')+
+          '<button class="mini" data-remove="'+it.key+'">移出清单</button>'+
+        '</div>'+
+      '</div>';
+    }).join('');
+  }
 
   function resolve(q){
     var raw=String(q||'').trim();
@@ -178,6 +266,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   function num(v,n){return v==null?'—':Number(v).toFixed(n==null?1:n)}
   function cls(p){if(p<100/3)return{key:'add',label:'低估 · 增持',mult:2,c:'add'};if(p<=200/3)return{key:'normal',label:'中估 · 常规',mult:1,c:'normal'};return{key:'reduce',label:'高估 · 谨慎',mult:0.5,c:'reduce'}}
   function money(n){return '¥'+Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
   // 拉取并解析详情页内联历史数据
   function fetchData(slug,isGlobal){
@@ -350,7 +439,8 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       '<div class="card">'+
         '<div class="ov-head"><div><h2 class="ov-name">'+d.name+'<span class="ov-code">'+d.code+'</span></h2>'+
         '<div class="ov-date">估值数据日 '+d.date+' · 数据源 '+(d.global?'getstockcheck.com':'baifenwei.com')+' · 近10年周频 '+s.n+' 点</div></div>'+
-        '<span class="badge b-'+s.grade.c+'">'+s.grade.label+'</span></div>'+
+        '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge b-'+s.grade.c+'">'+s.grade.label+'</span>'+
+        '<button class="btn sel'+(inPlan(currentKey&&currentKey.slug)?' on':'')+'" id="selBtn">'+(inPlan(currentKey&&currentKey.slug)?'✓ 已在清单':'＋ 加入定投清单')+'</button></span></div>'+
         '<div class="kpis">'+
           '<div class="kpi"><div class="k">当前PE分位</div><div class="v">'+num(s.cur)+'<small>%</small></div></div>'+
           '<div class="kpi"><div class="k">10年均值分位</div><div class="v">'+num(s.mean)+'<small>%</small></div></div>'+
@@ -383,6 +473,9 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         $('result').querySelectorAll('.rangebar button').forEach(function(x){x.classList.remove('on')});
         b.classList.add('on');draw();};
     });
+    var sb=$('selBtn');
+    if(sb&&currentKey)sb.onclick=function(){togglePlan(currentKey.slug,d.name,d.code);renderPlan()};
+    renderPlan();
   }
 
   function draw(){
@@ -449,8 +542,32 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   $('codeInput').addEventListener('input',onInput);
   $('goBtn').onclick=function(){clearTimeout(timer);run(this.value?$('codeInput').value:'000300')};
   $('codeInput').onkeydown=function(e){if(e.key==='Enter'){clearTimeout(timer);run(this.value)}};
-  $('baseInput').oninput=function(){if(currentSlug&&cache[currentSlug])render(cache[currentSlug])};
+  $('baseInput').oninput=function(){
+    if(currentSlug&&cache[currentSlug])render(cache[currentSlug]);
+    renderPlan();
+  };
   window.addEventListener('resize',function(){if(currentSlug)draw()});
+
+  // 定投清单事件委托
+  $('planList').onclick=function(e){
+    var t=e.target;
+    var done=t.getAttribute('data-done'),undo=t.getAttribute('data-undo'),
+        remove=t.getAttribute('data-remove'),go=t.getAttribute('data-go');
+    if(done){markDone(done);return}
+    if(undo){clearDone(undo);return}
+    if(remove){
+      plan.items=plan.items.filter(function(x){return x.key!==remove});
+      savePlan();renderPlan();
+      if(currentSlug)render(cache[currentSlug]);
+      return;
+    }
+    if(go){
+      var it=plan.items.filter(function(x){return x.key===go})[0];
+      if(it){var q=it.code||go;$('codeInput').value=q;lastRun=q;clearTimeout(timer);run(q)}
+      return;
+    }
+  };
+  renderPlan();
 
   // 快捷标签
   var quick=['159655','000300','000905','399006','513100','000852','000688'];
