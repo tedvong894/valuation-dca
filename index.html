@@ -3,471 +3,467 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#426995">
+<meta name="theme-color" content="#3b5f85">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="估值定投">
+<meta name="apple-mobile-web-app-title" content="指数估值分析">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
-<title>估值分档定投看板</title>
+<title>指数估值分析器</title>
+<script src="./global-data.js"></script>
 <style>
-  :root{
-    --bg:#f6f7f9; --card:#ffffff; --line:#e6e8eb; --line2:#f0f1f3;
-    --t1:#1f2329; --t2:#646a73; --t3:#8f959e;
-    --brand:#426995; --brand-bg:#eef3f8;
-    --add:#3d7d63; --add-bg:#ecf4ef; --add-line:#cfe3d7;
-    --normal:#56708a; --normal-bg:#eef2f6; --normal-line:#d5dfe8;
-    --reduce:#a86a3c; --reduce-bg:#fbf2e9; --reduce-line:#ecd8c2;
-    --radius:10px;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--t1);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-    font-size:14px;line-height:1.5;padding:0 0 64px}
-  .wrap{max-width:880px;margin:0 auto;padding:20px 16px}
-  h1{font-size:20px;margin:0 0 4px;font-weight:600;letter-spacing:.5px}
-  .sub{color:var(--t2);font-size:12.5px;margin:0 0 18px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:16px;margin-bottom:14px}
-  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .spread{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .btn{border:1px solid var(--line);background:#fff;color:var(--t1);border-radius:7px;
-    padding:8px 14px;font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
-  .btn:hover{border-color:#c9ced4;background:#fafbfc}
-  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-  .btn.primary:hover{background:#385d84}
-  .btn.mini{padding:5px 10px;font-size:12px}
-  .btn.danger{color:#a33b3b;border-color:#e3c9c9}
-  input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:8px 10px;
-    font-size:13px;font-family:inherit;color:var(--t1);background:#fff;outline:none}
-  input:focus,select:focus,textarea:focus{border-color:var(--brand)}
-  input.num{width:120px}
-  label{font-size:12.5px;color:var(--t2)}
-  .field{display:flex;flex-direction:column;gap:5px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-  .hint{font-size:11.5px;color:var(--t3)}
-  .rule{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:10px}
-  .rule>div{flex:1;padding:9px 10px;font-size:12px;text-align:center}
-  .rule .r-add{background:var(--add-bg);color:var(--add)}
-  .rule .r-normal{background:var(--normal-bg);color:var(--normal)}
-  .rule .r-reduce{background:var(--reduce-bg);color:var(--reduce)}
-  .rule b{display:block;font-size:13px;margin-bottom:2px}
-  .item{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:15px 16px;margin-bottom:11px;cursor:pointer;transition:.15s}
-  .item:hover{border-color:#cdd3da;box-shadow:0 2px 10px rgba(0,0,0,.03)}
-  .item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
-  .item-head>div:first-child{min-width:0;flex:1 1 auto}
-  .item-name{font-size:15.5px;font-weight:600;display:inline-block}
-  .item-code{color:var(--t3);font-size:12px;font-weight:400;margin-left:7px;display:inline-block}
-  .meta .item-code{margin-left:4px}
-  .badge{font-size:12px;padding:3px 10px;border-radius:20px;font-weight:600;white-space:nowrap;flex-shrink:0}
-  .b-add{background:var(--add-bg);color:var(--add);border:1px solid var(--add-line)}
-  .b-normal{background:var(--normal-bg);color:var(--normal);border:1px solid var(--normal-line)}
-  .b-reduce{background:var(--reduce-bg);color:var(--reduce);border:1px solid var(--reduce-line)}
-  .meta{color:var(--t2);font-size:12.5px;margin:9px 0 6px}
-  .meta b{color:var(--t1);font-weight:600}
-  .scale{margin:10px 0 4px}
-  .scale-bar{position:relative;height:10px;border-radius:6px;overflow:visible;display:flex}
-  .seg{height:100%}
-  .seg.s1{background:#bcd8c9;flex:1}
-  .seg.s2{background:#ccd6e0;flex:1}
-  .seg.s3{background:#e6c9ae;flex:1}
-  .pointer{position:absolute;top:-5px;width:3px;height:20px;background:var(--t1);
-    border-radius:2px;transform:translateX(-50%)}
-  .pointer::after{content:"";position:absolute;top:-4px;left:-3.5px;border-left:5px solid transparent;
-    border-right:5px solid transparent;border-top:6px solid var(--t1)}
-  .scale-labels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--t3);margin-top:7px}
-  .advice{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-    border-top:1px dashed var(--line);margin-top:11px;padding-top:11px}
-  .advice .txt{font-size:12.5px;color:var(--t2);flex:1 1 180px;min-width:0}
-  .advice .amt{font-size:19px;font-weight:700;white-space:nowrap;flex-shrink:0}
-  .amt.add{color:var(--add)} .amt.normal{color:var(--normal)} .amt.reduce{color:var(--reduce)}
-  .amt small{font-size:12px;font-weight:400;color:var(--t3)}
-  .summary{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:16px;margin-bottom:14px}
-  .summary .total{font-size:22px;font-weight:700;color:var(--brand)}
-  .mask{position:fixed;inset:0;background:rgba(31,35,41,.38);display:none;
-    align-items:center;justify-content:center;padding:16px;z-index:20}
-  .mask.on{display:flex}
-  .panel{background:#fff;border-radius:12px;width:100%;max-width:560px;max-height:90vh;
-    overflow:auto;padding:20px}
-  .panel h2{font-size:16px;margin:0 0 14px}
-  .panel .grid{margin-bottom:12px}
-  .panel-foot{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
-  .empty{text-align:center;color:var(--t3);padding:34px 12px;font-size:13px}
-  .demo-tag{font-size:10px;color:#a86a3c;background:#fbf2e9;border:1px solid #ecd8c2;
-    border-radius:4px;padding:1px 5px;margin-left:6px}
-  .src-tag{font-size:10px;color:#426995;background:#eef3f8;border:1px solid #d5dfe8;
-    border-radius:4px;padding:1px 5px;margin-left:6px}
-  .src-manual{font-size:10px;color:#8a929c;background:#f3f4f6;border:1px solid #e6e8eb;
-    border-radius:4px;padding:1px 5px;margin-left:6px}
-  .data-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3d7d63;margin-right:5px}
-  .data-dot.stale{background:#b5763e}
-  .disclaimer{font-size:11.5px;color:var(--t3);line-height:1.7;margin-top:18px;
-    border-top:1px solid var(--line);padding-top:12px}
-  @media(max-width:600px){
-    .wrap{padding:16px 12px}
-    h1{font-size:18px}
-    .sub{font-size:12px;line-height:1.5}
-    .card{padding:13px}
-    .rule>div{padding:7px 4px;font-size:10.5px}
-    .rule b{font-size:11.5px}
-    .item{padding:13px}
-    .item-name{font-size:14.5px}
-    .meta{font-size:12px}
-    .advice .txt{font-size:11.5px}
-    .advice .amt{font-size:17px}
-    .summary .total{font-size:20px}
-    .disclaimer{font-size:10.5px}
-  }
+:root{
+  --bg:#f5f6f8;--card:#fff;--line:#e3e6ea;--t1:#1d2129;--t2:#5f6875;--t3:#98a0ab;
+  --brand:#3b5f85;--add:#2f7d63;--add-bg:#eaf4ef;--normal:#526d88;--normal-bg:#eef2f6;
+  --reduce:#b06a3c;--reduce-bg:#fbf1e8;--up:#c0392b;--down:#2e8b57;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.55;padding-bottom:40px}
+.wrap{max-width:920px;margin:0 auto;padding:20px 16px}
+h1{font-size:21px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--t2);font-size:12.5px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--t1);border-radius:7px;padding:9px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:#b9c1cb}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#325275}
+input,select{border:1px solid var(--line);border-radius:7px;padding:9px 11px;font-size:14px;font-family:inherit;outline:none;background:#fff}
+input:focus,select:focus{border-color:var(--brand)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hint{font-size:11.5px;color:var(--t3)}
+.label{font-size:12.5px;color:var(--t2);margin-bottom:6px;display:block}
+.searchbar{display:flex;gap:10px;flex-wrap:wrap}
+.searchbar input{flex:1;min-width:200px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:12px;border:1px solid var(--line);background:#fafbfc;border-radius:16px;padding:4px 11px;cursor:pointer;color:var(--t2)}
+.chip:hover{border-color:var(--brand);color:var(--brand)}
+.loading{text-align:center;color:var(--t2);padding:40px 12px}
+.err{color:#a33b3b;background:#fdf0f0;border:1px solid #f0d5d5;padding:10px 12px;border-radius:7px;font-size:13px}
+/* 概览 */
+.ov-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.ov-name{font-size:22px;font-weight:650;margin:0}
+.ov-code{color:var(--t3);font-size:13px;margin-left:8px;font-weight:400}
+.ov-date{font-size:12px;color:var(--t3)}
+.badge{display:inline-block;font-size:13px;padding:5px 14px;border-radius:20px;font-weight:650;white-space:nowrap}
+.b-add{background:var(--add-bg);color:var(--add)}
+.b-normal{background:var(--normal-bg);color:var(--normal)}
+.b-reduce{background:var(--reduce-bg);color:var(--reduce)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:18px}
+.kpi{background:#fafbfc;border:1px solid var(--line2);border-radius:8px;padding:12px}
+.kpi .k{font-size:11.5px;color:var(--t3)}
+.kpi .v{font-size:20px;font-weight:650;margin-top:3px}
+.kpi .v small{font-size:12px;font-weight:400;color:var(--t3)}
+/* 图表 */
+.chart-title{font-size:15px;font-weight:600;margin:0 0 4px}
+.chart-sub{font-size:12px;color:var(--t3);margin:0 0 12px}
+canvas{width:100%;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--t2);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.rangebar{display:flex;gap:6px;margin-bottom:10px}
+.rangebar button{font-size:11.5px;padding:4px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--t2)}
+.rangebar button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+/* 分析 */
+.analysis h3{font-size:14px;margin:0 0 10px;font-weight:650;display:flex;align-items:center;gap:7px}
+.analysis h3::before{content:"";width:3px;height:14px;background:var(--brand);border-radius:2px}
+.analysis p{margin:0 0 12px;font-size:13.5px;color:var(--t2);line-height:1.75}
+.analysis p b{color:var(--t1)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
+.advice-box{border-left:3px solid var(--brand);background:#f4f7fa;padding:14px 16px;border-radius:0 8px 8px 0;margin-top:14px}
+.advice-box .t{font-size:15px;font-weight:650;margin-bottom:6px}
+.advice-box .m{font-size:13px;color:var(--t2);line-height:1.7}
+.advice-box .amt{font-size:26px;font-weight:700;margin-top:10px}
+.amt.add{color:var(--add)}.amt.normal{color:var(--normal)}.amt.reduce{color:var(--reduce)}
+.disclaimer{font-size:11px;color:var(--t3);line-height:1.7;border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
+@media(max-width:600px){
+  .wrap{padding:16px 12px}h1{font-size:19px}.card{padding:14px}
+  .ov-name{font-size:19px}.kpi .v{font-size:18px}
+  table{font-size:12px}th,td{padding:6px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>估值分档定投看板</h1>
-  <p class="sub">按估值在自身历史中的位置分三档：低位多投、中位常规、高位少投。打开自动更新估值。</p>
+  <h1>指数估值分析器</h1>
+  <p class="sub">输入指数代码 → 拉取 10 年历史走势与估值分位 → 按你定的三档规则给出分析建议</p>
 
   <div class="card">
-    <div class="spread">
-      <div class="field">
-        <label>常规定投金额（每期基准）</label>
-        <div class="row">
-          <span style="color:var(--t2)">¥</span>
-          <input id="baseInput" class="num" type="number" min="0" step="10" value="1000">
-          <span class="hint">每期投入 = 基准 × 档位倍数</span>
-        </div>
-      </div>
-      <div class="row">
-        <button class="btn primary" id="addBtn">+ 新增指数</button>
-        <button class="btn" id="loadAllBtn">载入常用指数</button>
-        <button class="btn" id="updateBtn">更新估值</button>
-        <button class="btn" id="exportBtn">导出</button>
-        <button class="btn" id="importBtn">导入</button>
-        <input type="file" id="fileInput" accept="application/json" style="display:none">
-      </div>
+    <label class="label">指数代码 / 名称</label>
+    <div class="searchbar">
+      <input id="codeInput" placeholder="输入代码自动生成，如 159655 / 000300" autocomplete="off">
+      <button class="btn primary" id="goBtn">分析</button>
     </div>
-    <div class="row" style="margin-top:10px">
-      <span class="hint" id="dataDate">数据加载中…</span>
-      <span class="hint" id="updateStatus"></span>
-    </div>
-    <div class="rule">
-      <div class="r-add"><b>低估 · 增持 ×2</b>分位 &lt; 33%</div>
-      <div class="r-normal"><b>中估 · 常规 ×1</b>33% ~ 67%</div>
-      <div class="r-reduce"><b>高估 · 谨慎 ×0.5</b>分位 &gt; 67%</div>
+    <div class="hint" id="inputHint" style="margin-top:8px">支持指数代码、ETF基金代码、名称或拼音 · 输入后自动生成</div>
+    <div class="chips" id="chips"></div>
+    <div style="margin-top:14px" class="row">
+      <label class="label" style="margin:0">常规定投金额 ¥</label>
+      <input id="baseInput" type="number" min="0" step="100" value="1000" style="width:120px">
+      <span class="hint">低估×2 / 中估×1 / 高估×0.5</span>
     </div>
   </div>
 
-  <div id="list"></div>
-
-  <div class="summary">
-    <div class="spread">
-      <div>
-        <div class="hint">本期建议合计投入</div>
-        <div class="total" id="total">¥0</div>
-      </div>
-      <div class="hint" id="summaryNote" style="max-width:420px;text-align:right"></div>
-    </div>
-  </div>
+  <div id="result"></div>
 
   <div class="disclaimer">
-    估值分位只说明「相对自己历史贵不便宜」，不代表不会继续跌或一定涨；不同指数合理估值区间不同，不能横向比大小。
-    在线估值来自公开网站（baifenwei.com，十年口径），仅作方法参考；手动录入的指数以你填的数据为准。
-    数据为快照非实时行情，基金有风险，投资需谨慎；以上为知识科普工具，不构成投资建议。
-  </div>
-</div>
-
-<div class="mask" id="mask">
-  <div class="panel">
-    <h2 id="panelTitle">新增指数</h2>
-    <div class="grid">
-      <div class="field"><label>指数 / 基金名称</label><input id="fName" placeholder="如 沪深300"></div>
-      <div class="field"><label>代码（可选）</label><input id="fCode" placeholder="如 000300"></div>
-      <div class="field">
-        <label>估值指标</label>
-        <select id="fMetric"><option>PE</option><option>PB</option><option>其他</option></select>
-      </div>
-      <div class="field">
-        <label>分位数据来源</label>
-        <select id="fMode">
-          <option value="pct">直接填历史分位（推荐）</option>
-          <option value="series">填历史序列，自动算分位</option>
-        </select>
-      </div>
-    </div>
-    <div class="grid" id="pctFields">
-      <div class="field"><label>当前历史分位（%）</label><input id="fPct" class="num" type="number" min="0" max="100" step="0.1" placeholder="0-100"><span class="hint">来自估值平台/App 的「历史百分位」</span></div>
-    </div>
-    <div class="grid" id="seriesFields" style="display:none">
-      <div class="field"><label>当前值</label><input id="fCur" class="num" type="number" step="0.01" placeholder="如 12.5"></div>
-      <div class="field" style="grid-column:1/-1"><label>历史序列（用逗号/空格/换行分隔）</label><textarea id="fSeries" rows="4" placeholder="如 10.2, 11.5, 13.1, 9.8 ..."></textarea><span class="hint">填该指标过去若干年的历史值（如每月一个 PE），系统算当前值排在第几百分位</span></div>
-    </div>
-    <div class="grid">
-      <div class="field"><label>本指数基准金额（可选，留空用全局基准）</label><input id="fBase" class="num" type="number" min="0" step="10" placeholder="留空=用全局"></div>
-    </div>
-    <div class="panel-foot">
-      <button class="btn danger" id="delBtn" style="display:none">删除</button>
-      <div class="row" style="margin-left:auto">
-        <button class="btn" id="cancelBtn">取消</button>
-        <button class="btn primary" id="saveBtn">保存</button>
-      </div>
-    </div>
+    数据来源：baifenwei.com 公开估值页（近10年、周频样本），每周一个数据点。
+    分位只描述「相对自身历史的位置」，不代表未来涨跌；不同指数估值中枢不同，不可横向比较。
+    本工具为方法演示与纪律执行辅助，不构成投资建议。基金有风险，投资需谨慎。
   </div>
 </div>
 
 <script>
 (function(){
-  var KEY='valuationDcaV2';
+  var BASE={
+    '000300':['沪深300','hs300'],'000905':['中证500','zz500'],'000016':['上证50','sz50'],
+    '399001':['深证成指','szcz'],'399006':['创业板指','cyb'],'000922':['中证红利','zzhl'],
+    '000688':['科创50','kc50'],'HSI':['恒生指数','hsi'],'HSTECH':['恒生科技','hstech'],
+    '000906':['中证800','zz800'],'000852':['中证1000','zz1000'],'000934':['中证金融','zzjr'],
+    '000935':['中证信息','zzxx'],'399005':['中小100','zx100'],'000932':['中证消费','zzxf'],
+    '000933':['中证医药','zzyy'],'399967':['中证军工','zzjg'],'399986':['中证银行','zzyh'],
+    '399997':['中证白酒','zzbj'],'399971':['中证传媒','zzcm'],'399975':['证券公司','zqgs'],
+    '399989':['中证医疗','zzyl'],'399998':['中证煤炭','zzmt'],'000807':['中证食品','zzsp'],
+    '000827':['中证环保','zzhb'],'399812':['养老产业','ylcy'],'980017':['新能源','xny'],
+    '931775':['中证全指房地产','csxnc'],'930633':['中证旅游','zzyxf'],'HSHCI':['恒生医疗','hsyl']
+  };
+  // 海外指数（内置历史数据，来自 getstockcheck.com，10年周频）
+  var GLOBAL={
+    'SPX':['标普500','SPX.GI'],'NDX':['纳斯达克100','NDX.GI'],'DJI':['道琼斯工业','DJI.GI'],
+    '标普500':['标普500','SPX.GI'],'纳斯达克100':['纳斯达克100','NDX.GI'],'道琼斯':['道琼斯工业','DJI.GI']
+  };
+  // 常见 ETF / 场外基金代码 → 指数代码（用户输基金代码也能识别）
+  var FUND={
+    '159655':'SPX','513500':'SPX','050025':'SPX','006075':'SPX','096001':'SPX',
+    '513100':'NDX','159941':'NDX','270042':'NDX','040046':'NDX',
+    '513180':'HSTECH','513130':'HSTECH','159740':'HSTECH',
+    '510300':'000300','159919':'000300','110020':'000300','000051':'000300',
+    '510500':'000905','159922':'000905','000478':'000905',
+    '510050':'000016','001548':'000016','510880':'000922','159708':'000922',
+    '159915':'399006','110026':'399006','003765':'399006',
+    '588000':'000688','588080':'000688','011612':'000688',
+    '512100':'000852','159845':'000852',
+    '512690':'399997','161725':'399997',
+    '512170':'399989','162605':'399989',
+    '512480':'000935','159995':'000935',
+    '512000':'399975','004069':'399975',
+    '512800':'399986','001594':'399986',
+    '515790':'980017','011103':'980017',
+    '512200':'931775','160218':'931775'
+  };
   var $=function(id){return document.getElementById(id)};
-  var DATA_SRC='https://baifenwei.com/indices/';
-  var SNAPSHOT_DATE='2026-11-27';
-  // 内置估值快照（来源 baifenwei.com，十年历史百分位，数据日 2026-11-27）
-  // [名称, 代码, PE, PE分位, PB分位]
-  var SNAPSHOT=[
-    ['沪深300','000300',13.64,69.0,24.3],['中证500','000905',26.92,57.7,54.1],
-    ['上证50','000016',12.05,92.1,62.0],['深证成指','399001',24.22,32.5,15.7],
-    ['创业板指','399006',27.45,6.8,17.2],['中证红利','000922',9.32,88.5,62.4],
-    ['科创50','000688',99.81,71.5,76.2],['恒生指数','HSI',9.91,38.3,32.6],
-    ['恒生科技','HSTECH',16.44,1.5,0.3],['中证800','000906',15.06,65.3,29.4],
-    ['中证1000','000852',35.71,35.6,8.1],['中证金融','000934',9.12,87.9,42.6],
-    ['中证信息','000935',38.89,26.1,76.5],['中小100','399005',22.33,17.2,4.9],
-    ['中证消费','000932',27.44,38.5,5.0],['中证医药','000933',27.48,17.6,11.4],
-    ['中证军工','399967',51.69,11.1,29.7],['中证银行','399986',8.01,98.9,64.3],
-    ['中证白酒','399997',22.82,26.9,5.1],['中证传媒','399971',33.34,44.9,17.8],
-    ['证券公司','399975',12.14,1.4,1.9],['中证医疗','399989',27.09,10.8,8.2],
-    ['中证煤炭','399998',17.61,84.6,92.9],['中证食品','000807',22.62,25.8,4.7],
-    ['中证环保','000827',25.30,38.8,5.0],['养老产业','399812',14.99,18.0,2.0],
-    ['新能源','980017',59.80,23.6,61.7],['中证全指房地产','931775',null,99.8,5.1],
-    ['中证旅游','930633',null,80.0,7.7],['恒生医疗','HSHCI',24.54,24.8,30.2]
-  ];
-  var state={base:1000,items:[],dataDate:SNAPSHOT_DATE};
-  var editing=null;
+  var cache={};
+  var range='all';
 
-  function load(){
-    try{
-      var raw=localStorage.getItem(KEY);
-      if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.items)){state=d;}}
-    }catch(e){}
-    $('baseInput').value=state.base;
-    updateDateLabel();
-  }
-  function save(){localStorage.setItem(KEY,JSON.stringify(state));}
-  function updateDateLabel(){
-    var d=state.dataDate||SNAPSHOT_DATE;
-    var today=new Date().toISOString().slice(0,10);
-    var days=Math.floor((new Date(today)-new Date(d))/86400000);
-    var stale=days>3;
-    $('dataDate').innerHTML='<span class="data-dot'+(stale?' stale':'')+'"></span>估值数据日：'+d+
-      '（来源 baifenwei.com · 十年分位口径）'+(stale?' · 建议点「更新估值」':'');
-  }
-  function mkItem(name,code,pe,pePct,pbPct){
-    return {name:name,code:code,metric:'PE',mode:'pct',pct:pePct,pe:pe,pbPct:pbPct,
-      metricChoice:'PE',source:'online',base:''};
-  }
-  function loadAll(){
-    if(state.items.length&&!confirm('将载入全部常用指数（已有个案保留），继续？'))return;
-    var has={};state.items.forEach(function(it){has[it.name]=1;});
-    var added=0;
-    SNAPSHOT.forEach(function(s){
-      if(!has[s[0]]){state.items.push(mkItem(s[0],s[1],s[2],s[3],s[4]));added++;}
-    });
-    render();
-    alert('已载入 '+added+' 个指数');
-  }
-
-  function parseSeries(str){
-    return String(str||'').split(/[\s,，、;；]+/).map(Number).filter(function(n){return isFinite(n)&&n>0});
-  }
-  function calcPct(it){
-    var m=it.metricChoice||it.metric||'PE';
-    if(m==='PB'&&it.pbPct!=null) return clamp(Number(it.pbPct));
-    if(it.mode==='pct') return clamp(Number(it.pct));
-    var arr=parseSeries(it.series),cur=Number(it.cur);
-    if(!arr.length||!isFinite(cur)||cur<=0) return null;
-    var le=arr.filter(function(v){return v<=cur}).length;
-    return clamp(le/arr.length*100);
-  }
-  function clamp(v){if(!isFinite(v))return null;return Math.max(0,Math.min(100,v));}
-  function classify(pct){
-    if(pct===null) return {key:'na',label:'待补数据',mult:0,cls:'b-normal'};
-    if(pct<100/3) return {key:'add',label:'低估 · 增持',mult:2,cls:'b-add',amt:'add',desc:'分位 '+pct.toFixed(1)+'%，处历史低位'};
-    if(pct<=200/3) return {key:'normal',label:'中估 · 常规',mult:1,cls:'b-normal',amt:'normal',desc:'分位 '+pct.toFixed(1)+'%，处历史中位'};
-    return {key:'reduce',label:'高估 · 谨慎',mult:0.5,cls:'b-reduce',amt:'reduce',desc:'分位 '+pct.toFixed(1)+'%，处历史高位'};
-  }
-  function money(n){return '¥'+Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0});}
-  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
-
-  function stats(it){
-    var arr=parseSeries(it.series);
-    if(!arr.length) return '';
-    var s=arr.slice().sort(function(a,b){return a-b});
-    var min=s[0],max=s[s.length-1];
-    var mean=arr.reduce(function(a,b){return a+b},0)/arr.length;
-    var mid=s.length%2?s[(s.length-1)/2]:(s[s.length/2-1]+s[s.length/2])/2;
-    return '<div class="meta">历史区间 <b>'+min.toFixed(2)+' ~ '+max.toFixed(2)+'</b> · 均值 <b>'+mean.toFixed(2)+'</b> · 中位 <b>'+mid.toFixed(2)+'</b> · 当前 <b>'+Number(it.cur).toFixed(2)+'</b> · 样本 '+arr.length+' 个</div>';
-  }
-
-  function render(){
-    var box=$('list'),total=0,cnt={add:0,normal:0,reduce:0,na:0};
-    if(!state.items.length){
-      box.innerHTML='<div class="card"><div class="empty">还没有指数。点「载入常用指数」一键拿到 30 个主流指数的估值，或点「+ 新增指数」自己填。</div></div>';
-    }else{
-      box.innerHTML=state.items.map(function(it,i){
-        var pct=calcPct(it),r=classify(pct);
-        var base=(it.base===''||it.base==null)?state.base:Number(it.base);
-        var amt=base*r.mult;
-        if(r.mult) total+=amt;
-        cnt[r.key]++;
-        var pos=pct===null?0:pct;
-        var detail=it.mode==='series'?stats(it):'';
-        var m=it.metricChoice||it.metric||'PE';
-        var src=it.source==='online'
-          ? '<span class="src-tag">在线估值</span>'
-          : '<span class="src-manual">手动</span>';
-        var metricSwitch=(it.source==='online')
-          ? '<span class="item-code" style="cursor:pointer;color:var(--brand)" data-metric="'+i+'" title="点击切换 PE/PB 分位">['+m+'分位 ▾]</span>'
-          : '';
-        var valLine=it.source==='online'
-          ? '<div class="meta">PE <b>'+(it.pe==null?'—':it.pe)+'</b> · '+m+' 十年分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b>'+metricSwitch+'</div>'
-          : (it.mode==='pct'
-            ? '<div class="meta">'+esc(m)+' · 当前历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>'
-            : '<div class="meta">'+esc(m)+' · 当前值 <b>'+esc(it.cur)+'</b> · 历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>');
-        return '<div class="item" data-i="'+i+'">'+
-          '<div class="item-head"><div><span class="item-name">'+esc(it.name)+'</span>'+
-          (it.code?'<span class="item-code">'+esc(it.code)+'</span>':'')+src+'</div>'+
-          '<span class="badge '+r.cls+'">'+r.label+'</span></div>'+
-          valLine+detail+
-          '<div class="scale"><div class="scale-bar"><div class="seg s1"></div><div class="seg s2"></div><div class="seg s3"></div>'+
-          '<div class="pointer" style="left:'+pos.toFixed(2)+'%"></div></div>'+
-          '<div class="scale-labels"><span>0% 便宜</span><span>33%</span><span>67%</span><span>100% 贵</span></div></div>'+
-          '<div class="advice"><div class="txt">'+(r.desc||'请补齐估值数据')+' · 基准 '+money(base)+' × '+r.mult+' 倍</div>'+
-          '<div class="amt '+r.amt+'">'+(r.mult?money(amt):'—')+'<small> / 期</small></div></div>'+
-        '</div>';
-      }).join('');
+  function resolve(q){
+    var raw=String(q||'').trim();
+    var q=raw.toUpperCase();
+    if(!q) return null;
+    // 基金代码优先
+    if(FUND[q]){
+      var t=FUND[q];
+      if(GLOBAL[t]) return {name:GLOBAL[t][0],slug:GLOBAL[t][1],global:true,fund:raw};
+      return {name:BASE[t][0],slug:BASE[t][1],fund:raw};
     }
-    $('total').textContent=money(total);
-    $('summaryNote').textContent='增持 '+cnt.add+' · 常规 '+cnt.normal+' · 谨慎 '+cnt.reduce+(cnt.na?' · 待补数据 '+cnt.na:'');
-    save();
+    // 海外指数
+    if(GLOBAL[q]) return {name:GLOBAL[q][0],slug:GLOBAL[q][1],global:true};
+    for(var g in GLOBAL){if(GLOBAL[g][0].indexOf(raw)>=0) return {name:GLOBAL[g][0],slug:GLOBAL[g][1],global:true}}
+    // A股指数
+    if(BASE[q]) return {name:BASE[q][0],slug:BASE[q][1]};
+    for(var code in BASE){
+      if(BASE[code][0].indexOf(raw)>=0||BASE[code][1].toUpperCase()===q) return {name:BASE[code][0],slug:BASE[code][1]};
+    }
+    return null;
   }
+  function fmtDate(d){return d?d.slice(0,7):''}
+  function num(v,n){return v==null?'—':Number(v).toFixed(n==null?1:n)}
+  function cls(p){if(p<100/3)return{key:'add',label:'低估 · 增持',mult:2,c:'add'};if(p<=200/3)return{key:'normal',label:'中估 · 常规',mult:1,c:'normal'};return{key:'reduce',label:'高估 · 谨慎',mult:0.5,c:'reduce'}}
+  function money(n){return '¥'+Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0})}
 
-  function openPanel(i){
-    editing=(i==null?null:i);
-    var it=editing===null?null:state.items[editing];
-    $('panelTitle').textContent=it?'编辑指数':'新增指数';
-    $('delBtn').style.display=it?'inline-block':'none';
-    $('fName').value=it?it.name:'';
-    $('fCode').value=it?(it.code||''):'';
-    $('fMetric').value=it?(it.metric||'PE'):'PE';
-    $('fMode').value=it?(it.mode||'pct'):'pct';
-    $('fPct').value=it&&it.pct!=null?it.pct:'';
-    $('fCur').value=it&&it.cur!=null?it.cur:'';
-    $('fSeries').value=it?(it.series||''):'';
-    $('fBase').value=it&&it.base!=null?it.base:'';
-    syncMode();
-    $('mask').classList.add('on');
-  }
-  function syncMode(){
-    var m=$('fMode').value;
-    $('pctFields').style.display=m==='pct'?'grid':'none';
-    $('seriesFields').style.display=m==='series'?'grid':'none';
-  }
-  function closePanel(){$('mask').classList.remove('on');editing=null;}
-
-  $('addBtn').onclick=function(){openPanel(null)};
-  $('loadAllBtn').onclick=loadAll;
-  $('list').onclick=function(e){
-    var el=e.target.closest('[data-metric]');
-    if(el){e.stopPropagation();var i=+el.getAttribute('data-metric');
-      var it=state.items[i];it.metricChoice=(it.metricChoice==='PB')?'PE':'PB';render();return;}
-    var card=e.target.closest('.item');
-    if(card) openPanel(+card.getAttribute('data-i'));
-  };
-  $('cancelBtn').onclick=closePanel;
-  $('mask').onclick=function(e){if(e.target===$('mask'))closePanel()};
-  $('fMode').onchange=syncMode;
-  $('delBtn').onclick=function(){
-    if(editing!==null){state.items.splice(editing,1);closePanel();render();}
-  };
-  $('saveBtn').onclick=function(){
-    var name=$('fName').value.trim();
-    if(!name){alert('请填指数名称');return;}
-    var mode=$('fMode').value;
-    var it={name:name,code:$('fCode').value.trim(),metric:$('fMetric').value,mode:mode,
-      pct:mode==='pct'?($('fPct').value.trim()===''?null:clamp(Number($('fPct').value))):null,
-      cur:mode==='series'?$('fCur').value.trim():'',
-      series:mode==='series'?$('fSeries').value.trim():'',
-      base:$('fBase').value.trim()===''?'':Number($('fBase').value.trim())};
-    if(editing===null)state.items.push(it);else state.items[editing]=it;
-    closePanel();render();
-  };
-  $('baseInput').oninput=function(){state.base=Number(this.value)||0;render()};
-
-  // 在线抓取最新估值分位（baifenwei.com，表格 data-v 属性）
-  function fetchOnline(){
-    $('updateStatus').textContent='正在更新…';
-    fetch(DATA_SRC,{cache:'no-store'}).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return r.text();
-    }).then(function(html){
-      var doc=new DOMParser().parseFromString(html,'text/html');
-      var rows=doc.querySelectorAll('table.indices-valuation-table tbody tr');
-      var map={};
-      rows.forEach(function(tr){
-        var a=tr.querySelector('.index-name a strong');
-        var tds=tr.querySelectorAll('td');
-        if(!a||tds.length<7) return;
-        var name=a.textContent.trim();
-        var date=tds[1].getAttribute('data-v')||'';
-        var pe=tds[2].getAttribute('data-v');
-        var pePct=tds[3].getAttribute('data-v');
-        var pbPct=tds[5].getAttribute('data-v');
-        map[name]={pe:pe==null?null:Number(pe),pePct:pePct==null?null:Number(pePct),
-          pbPct:pbPct==null?null:Number(pbPct),date:date};
+  // 拉取并解析详情页内联历史数据
+  function fetchData(slug,isGlobal){
+    if(cache[slug]) return Promise.resolve(cache[slug]);
+    // 海外指数：用内置的历史数据（构建时抓取，无CORS问题）
+    if(isGlobal){
+      var g=(typeof GLOBAL_DATA!=='undefined')?GLOBAL_DATA[slug]:null;
+      if(!g) return Promise.reject(new Error('暂无该指数的历史数据'));
+      var n=g.dates.length;
+      var arr=[];
+      for(var i=0;i<n;i++){
+        var pe=g.peSeries[i],hist=g.peSeries.slice(0,i+1);
+        var below=hist.filter(function(v){return v<=pe}).length;
+        var pct=below/hist.length*100;
+        arr.push({date:g.dates[i],pe_pct:pct,pb_pct:50,point:pe});
+      }
+      // point 字段给 PE 绝对值；单独存 peSeries 供图表用
+      var d={name:g.name,date:g.dates[n-1],pe:g.pe,arr:arr,global:true,
+        peSeries:g.peSeries,pbSeries:g.pbSeries,refs:g.refs,isPE:true};
+      cache[slug]=d;return Promise.resolve(d);
+    }
+    // A股指数：在线抓取 baifenwei
+    return fetch('https://baifenwei.com/index/'+slug+'/',{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()})
+      .then(function(html){
+        var m=html.match(/var d=(\[[\s\S]*?\]);/);
+        if(!m) throw new Error('未找到历史数据');
+        var arr=JSON.parse(m[1]);
+        if(!arr.length) throw new Error('历史数据为空');
+        // 名称、当前PE/PB/PS、数据日
+        var nameM=html.match(/<h1[^>]*>([^<]+)估值百分位<\/h1>/)||html.match(/<h1[^>]*>([^<]+)<\/h1>/);
+        var dateM=html.match(/估值数据日：<[^>]*>([\d-]+)/);
+        var peM=html.match(/PE[\s\S]{0,400}?>\s*([\d.]+)\s*</);
+        var d={name:nameM?nameM[1].trim():slug,date:dateM?dateM[1]:arr[arr.length-1].date,
+          pe:peM?Number(peM[1]):null,arr:arr};
+        cache[slug]=d;return d;
       });
-      var keys=Object.keys(map);
-      if(!keys.length) throw new Error('未解析到数据');
-      var n=0;
-      state.items.forEach(function(it){
-        var d=map[it.name];
-        if(d&&it.source==='online'){
-          it.pe=d.pe;it.pct=d.pePct;it.pbPct=d.pbPct;
-          if(d.date) state.dataDate=d.date;
-          n++;
-        }
+  }
+
+  // 统计分析
+  function analyze(d){
+    var a=d.arr,last=a[a.length-1],cur=last.pe_pct;
+    var vals=a.map(function(x){return x.pe_pct});
+    var sorted=vals.slice().sort(function(x,y){return x-y});
+    var mean=vals.reduce(function(x,y){return x+y},0)/vals.length;
+    var median=sorted[Math.floor(sorted.length/2)];
+    var min=sorted[0],max=sorted[sorted.length-1];
+    var pts=a.map(function(x){return x.point}).filter(function(v){return v>0});
+    var curPt=last.point;
+    function pctInRange(n){
+      var sub=a.slice(-n);if(!sub.length)return null;
+      var v=sub.map(function(x){return x.pe_pct}).sort(function(x,y){return x-y});
+      var below=v.filter(function(x){return x<=cur}).length;
+      return below/v.length*100;
+    }
+    var r1=pctInRange(52),r3=pctInRange(156),r5=pctInRange(260);
+    // 趋势：近26周 vs 前26周分位均值
+    var recent=a.slice(-26).map(function(x){return x.pe_pct});
+    var prev=a.slice(-52,-26).map(function(x){return x.pe_pct});
+    var ra=recent.reduce(function(x,y){return x+y},0)/recent.length;
+    var pa=prev.reduce(function(x,y){return x+y},0)/prev.length;
+    var trend=ra-pa;
+    // 点位趋势
+    var pRecent=pts.slice(-26),pPrev=pts.slice(-52,-26);
+    var pr=pRecent.reduce(function(x,y){return x+y},0)/pRecent.length;
+    var pp=pPrev.reduce(function(x,y){return x+y},0)/pPrev.length;
+    var ptTrend=(pr-pp)/pp*100;
+    return {cur:cur,mean:mean,median:median,min:min,max:max,
+      r1:r1,r3:r3,r5:r5,trend:trend,ptTrend:ptTrend,curPt:curPt,
+      grade:cls(cur),n:a.length,first:a[0].date,last:last.date};
+  }
+
+  // 生成分析文字
+  function analysisText(d,s){
+    var out=[];
+    var pos=s.cur<100/3?'历史低位':(s.cur<=200/3?'历史中位':'历史高位');
+    out.push('<p>当前 PE 分位 <b>'+num(s.cur)+'%</b>，处于近 10 年的<b>'+pos+'</b>（10 年均值 '+num(s.mean)+'%，中位数 '+num(s.median)+'%，区间 '+num(s.min)+'%–'+num(s.max)+'%）。这意味着过去十年里，约有 '+num(s.cur)+'% 的时间估值比现在更低。</p>');
+    var periods='近1年 '+num(s.r1)+'% · 近3年 '+num(s.r3)+'% · 近5年 '+num(s.r5)+'%';
+    out.push('<p>缩短窗口看：<b>'+periods+'</b>。'+
+      (s.r1!=null&&s.r5!=null&&Math.abs(s.r1-s.r5)>15
+        ? '短期与长期分位差异明显，说明近几年的估值中枢相对整个十年发生了偏移，宜以更长窗口为主、短窗口为辅来判断。'
+        : '各窗口结论相对一致，估值位置的判断比较稳健。')+'</p>');
+    var tt=s.trend>8?'抬升':(s.trend<-8?'回落':'基本平稳');
+    if(d.global){
+      out.push('<p>趋势上（近26周均值 对比 前26周均值），PE 分位<b>'+tt+'</b>（变动 '+(s.trend>0?'+':'')+num(s.trend)+' 个百分点），PE 绝对值变动 '+(s.ptTrend>0?'+':'')+num(s.ptTrend)+'%。当前 PE '+num(d.pe)+' 倍，10 年均值参考 '+num(d.refs&&d.refs.pe?d.refs.pe.mean:null)+' 倍，20% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p20:null)+'、80% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p80:null)+'。PE 与分位方向一致，说明估值的绝对水平和历史位置相互印证。</p>');
+    }else{
+      var pt=s.ptTrend>0?'上行':(s.ptTrend<0?'下行':'震荡');
+      out.push('<p>趋势上（近26周均值 对比 前26周均值），估值分位<b>'+tt+'</b>（变动 '+(s.trend>0?'+':'')+num(s.trend)+' 个百分点），同期指数点位<b>'+pt+'</b>（'+(s.ptTrend>0?'+':'')+num(s.ptTrend)+'%）。'+
+        (s.trend<-8&&s.ptTrend<0?'估值与点位同步下行，属于"杀估值+杀盈利预期"的组合，情绪往往较悲观。':
+         s.trend>8&&s.ptTrend>0?'估值与点位同步上行，属于情绪修复驱动的上涨，需留意估值透支。':
+         s.trend<0&&s.ptTrend>0?'点位上行但估值分位下行，说明盈利增长快于股价，估值反而更便宜，是相对健康的结构。':
+         s.trend>0&&s.ptTrend<0?'点位下行但估值分位上行，往往意味着盈利下滑快于股价，需警惕"越跌越贵"。':
+         '估值与点位没有明显背离，维持原有判断即可。')+'</p>');
+    }
+    var g=s.grade,base=Number($('baseInput').value)||0,amt=base*g.mult;
+    var rationale=g.key==='add'
+      ? '分位低于 33%，按你定的规则属于低估区，执行增持、投入翻倍。'
+      : (g.key==='reduce'?'分位高于 67%，按你定的规则属于高估区，执行谨慎、投入减半。':'分位处于 33%–67%，按你定的规则属于中估区，维持常规定投。');
+    out.push('<div class="advice-box"><div class="t">综合建议：'+g.label+'</div><div class="m">'+rationale+
+      ' 历史样本 '+s.n+' 个（周频，'+s.first+' 至 '+s.last+'）。注意：分位只描述历史位置，不预测涨跌；若你判断该指数长期逻辑变化，规则需重新评估。</div>'+
+      '<div class="amt '+g.c+'">'+money(amt)+' <small style="font-size:13px;color:var(--t3)">/ 期（基准 '+money(base)+' × '+g.mult+'）</small></div></div>');
+    return out.join('');
+  }
+
+  // 画折线图（Canvas，无外部依赖）
+  function drawChart(canvas,series,opt){
+    var dpr=window.devicePixelRatio||1;
+    var W=canvas.clientWidth,H=opt.height||210;
+    canvas.width=W*dpr;canvas.height=H*dpr;
+    var c=canvas.getContext('2d');c.scale(dpr,dpr);
+    var pad={l:38,r:12,t:14,b:24},pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
+    var all=[];series.forEach(function(s){all=all.concat(s.data.filter(function(v){return v!=null}))});
+    var lo=opt.min!=null?opt.min:Math.min.apply(null,all),hi=opt.max!=null?opt.max:Math.max.apply(null,all);
+    if(hi===lo){hi=lo+1;lo=lo-1}
+    var n=series[0].data.length;
+    function X(i){return pad.l+i/(n-1)*pw}
+    function Y(v){return pad.t+(hi-v)/(hi-lo)*ph}
+    // 三档背景带（仅分位图）
+    if(opt.bands){
+      [[0,33.33,'#eaf4ef'],[33.33,66.67,'#f1f3f6'],[66.67,100,'#fbf1e8']].forEach(function(b){
+        c.fillStyle=b[2];c.fillRect(pad.l,Y(b[1]),pw,Y(b[0])-Y(b[1]));
       });
-      render();updateDateLabel();
-      $('updateStatus').textContent='已更新 '+n+' 个指数 · '+new Date().toLocaleTimeString('zh-CN');
-    }).catch(function(err){
-      $('updateStatus').textContent='更新失败：'+err.message+'（可手动录入）';
+    }
+    // 网格
+    c.strokeStyle='#eceef1';c.lineWidth=1;c.font='10px sans-serif';c.fillStyle='#98a0ab';
+    for(var i=0;i<=4;i++){
+      var v=lo+(hi-lo)*i/4,y=Y(v);
+      c.beginPath();c.moveTo(pad.l,y);c.lineTo(W-pad.r,y);c.stroke();
+      c.fillText(opt.fmt?opt.fmt(v):v.toFixed(0),2,y+3);
+    }
+    // 33/67 分位线
+    if(opt.bands){
+      [33.33,66.67].forEach(function(v){c.strokeStyle='#c9ced5';c.setLineDash([4,4]);c.beginPath();c.moveTo(pad.l,Y(v));c.lineTo(W-pad.r,Y(v));c.stroke();c.setLineDash([])});
+    }
+    // 曲线
+    series.forEach(function(s){
+      c.strokeStyle=s.color;c.lineWidth=s.width||2;c.beginPath();
+      var started=false;
+      s.data.forEach(function(v,i){if(v==null)return;if(!started){c.moveTo(X(i),Y(v));started=true}else c.lineTo(X(i),Y(v))});
+      c.stroke();
+      if(s.fill){c.lineTo(X(n-1),Y(lo));c.lineTo(X(0),Y(lo));c.closePath();c.fillStyle=s.fill;c.fill()}
+    });
+    // 端点标记
+    series.forEach(function(s){
+      if(!s.dot)return;
+      var idx=-1;for(var i=n-1;i>=0;i--){if(s.data[i]!=null){idx=i;break}}
+      if(idx<0)return;
+      c.fillStyle=s.color;c.beginPath();c.arc(X(idx),Y(s.data[idx]),4,0,Math.PI*2);c.fill();
+      c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();
+    });
+    // 时间轴
+    c.fillStyle='#98a0ab';c.font='10px sans-serif';
+    if(opt.labels){
+      c.fillText(opt.labels[0],pad.l,H-6);
+      c.textAlign='right';c.fillText(opt.labels[1],W-pad.r,H-6);c.textAlign='left';
+    }
+  }
+
+  function sliceData(a){
+    var n=a.length;
+    if(range==='1y')return a.slice(-52);
+    if(range==='3y')return a.slice(-156);
+    if(range==='5y')return a.slice(-260);
+    return a;
+  }
+
+  function render(d){
+    var s=analyze(d);
+    $('result').innerHTML=
+      '<div class="card">'+
+        '<div class="ov-head"><div><h2 class="ov-name">'+d.name+'<span class="ov-code">'+d.code+'</span></h2>'+
+        '<div class="ov-date">估值数据日 '+d.date+' · 数据源 '+(d.global?'getstockcheck.com':'baifenwei.com')+' · 近10年周频 '+s.n+' 点</div></div>'+
+        '<span class="badge b-'+s.grade.c+'">'+s.grade.label+'</span></div>'+
+        '<div class="kpis">'+
+          '<div class="kpi"><div class="k">当前PE分位</div><div class="v">'+num(s.cur)+'<small>%</small></div></div>'+
+          '<div class="kpi"><div class="k">10年均值分位</div><div class="v">'+num(s.mean)+'<small>%</small></div></div>'+
+          '<div class="kpi"><div class="k">近1年样本内位置</div><div class="v">'+num(s.r1)+'<small>%</small></div></div>'+
+          '<div class="kpi"><div class="k">当前'+(d.global?'PE':'点位')+'</div><div class="v">'+num(d.global?d.pe:s.curPt,d.global?1:0)+'</div></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="card">'+
+        '<div class="row" style="justify-content:space-between"><div><h3 class="chart-title">'+(d.global?'PE 历史走势（周线）':'指数点位走势')+'</h3><p class="chart-sub">'+(d.global?'近10年 PE 绝对值 · 观察估值中枢':'近10年周收盘 · 观察价格所处位置')+'</p></div>'+
+        '<div class="rangebar"><button data-r="1y">1年</button><button data-r="3y">3年</button><button data-r="5y">5年</button><button data-r="all" class="on">全部</button></div></div>'+
+        '<canvas id="chartPoint"></canvas>'+
+      '</div>'+
+      '<div class="card">'+
+        '<h3 class="chart-title">估值分位历史走势</h3>'+
+        '<p class="chart-sub">绿=增持区(&lt;33%) · 灰=常规区(33–67%) · 橙=谨慎区(&gt;67%)</p>'+
+        '<canvas id="chartPe"></canvas>'+
+        '<div class="legend"><span><i style="background:#3b5f85"></i>PE分位</span><span><i style="background:#9aa7b5"></i>PB分位</span></div>'+
+      '</div>'+
+      '<div class="card analysis">'+
+        '<h3>分析建议</h3>'+analysisText(d,s)+
+        '<table><tr><th>窗口</th><th>PE分位</th><th>含义</th></tr>'+
+        '<tr><td>近1年</td><td>'+num(s.r1)+'%</td><td>'+cls(s.r1).label+'</td></tr>'+
+        '<tr><td>近3年</td><td>'+num(s.r3)+'%</td><td>'+cls(s.r3).label+'</td></tr>'+
+        '<tr><td>近5年</td><td>'+num(s.r5)+'%</td><td>'+cls(s.r5).label+'</td></tr>'+
+        '<tr><td>近10年（当前）</td><td>'+num(s.cur)+'%</td><td>'+s.grade.label+'</td></tr></table>'+
+      '</div>';
+    draw();
+    $('result').querySelectorAll('.rangebar button').forEach(function(b){
+      b.onclick=function(){range=b.getAttribute('data-r');
+        $('result').querySelectorAll('.rangebar button').forEach(function(x){x.classList.remove('on')});
+        b.classList.add('on');draw();};
     });
   }
-  $('updateBtn').onclick=fetchOnline;
-  $('exportBtn').onclick=function(){
-    var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
-    a.download='估值定投看板.json';a.click();URL.revokeObjectURL(a.href);
-  };
-  $('importBtn').onclick=function(){$('fileInput').click()};
-  $('fileInput').onchange=function(e){
-    var f=e.target.files[0];if(!f)return;
-    var rd=new FileReader();
-    rd.onload=function(){try{var d=JSON.parse(rd.result);
-      if(d&&Array.isArray(d.items)){state=d;$('baseInput').value=state.base;render();alert('导入成功');}
-      else alert('格式不对');}catch(err){alert('文件解析失败');}};
-    rd.readAsText(f);e.target.value='';
-  };
 
-  load();
-  if(!state.items.length){
-    SNAPSHOT.slice(0,6).forEach(function(s){state.items.push(mkItem(s[0],s[1],s[2],s[3],s[4]));});
+  function draw(){
+    var d=cache[currentSlug];if(!d)return;
+    var a=sliceData(d.arr);
+    var cp=$('chartPoint'),ce=$('chartPe');
+    if(!cp||!ce)return;
+    // 海外指数第一张图画 PE 绝对值；A股画点位
+    var series=d.global
+      ? [{data:a.map(function(x){return x.point}),color:'#3b5f85',width:2,fill:'rgba(59,95,133,.06)',dot:true}]
+      : [{data:a.map(function(x){return x.point}),color:'#3b5f85',width:2,fill:'rgba(59,95,133,.06)',dot:true}];
+    drawChart(cp,series,{height:200,labels:[fmtDate(a[0].date),fmtDate(a[a.length-1].date)],
+      fmt:function(v){return v.toFixed(d.global?1:0)}});
+    // 第二张：PE分位走势 + PB分位（海外用真实PB序列算分位）
+    var pbData;
+    if(d.global&&d.pbSeries){
+      var off=d.arr.length-a.length;
+      pbData=a.map(function(_,i){var idx=i+off;var pb=d.pbSeries[idx];
+        var hist=d.pbSeries.slice(0,idx+1);return hist.filter(function(v){return v<=pb}).length/hist.length*100});
+    }else{
+      pbData=a.map(function(x){return x.pb_pct});
+    }
+    drawChart(ce,[{data:pbData,color:'#9aa7b5',width:1.5},
+      {data:a.map(function(x){return x.pe_pct}),color:'#3b5f85',width:2,dot:true}],
+      {height:210,min:0,max:100,bands:true,labels:[fmtDate(a[0].date),fmtDate(a[a.length-1].date)],fmt:function(v){return v.toFixed(0)+'%'}});
   }
-  render();updateDateLabel();
 
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  var currentSlug=null,currentKey=null;
+  function run(q,skipHint){
+    var r=resolve(q);
+    if(!r){
+      $('inputHint').innerHTML='<span style="color:#a33b3b">未识别「'+q+'」——支持指数代码、ETF代码、名称或拼音</span>';
+      $('result').innerHTML='<div class="card"><div class="err">没找到这个代码。试试 159655（标普500ETF）、000300、000905，或点上面的快捷标签。</div></div>';
+      return;
+    }
+    if(!skipHint) $('inputHint').textContent='已识别：'+r.name+(r.fund?'（基金代码 '+r.fund+' → 对应指数）':'')+' · 正在生成分析…';
+    $('result').innerHTML='<div class="card"><div class="loading">正在生成 '+r.name+' 的 10 年历史分析…</div></div>';
+    currentSlug=r.slug;currentKey=r;
+    fetchData(r.slug,r.global).then(function(d){
+      d.code=r.fund||(function(){for(var k in BASE){if(BASE[k][1]===r.slug)return k}return ''})();
+      render(d);
+      $('inputHint').textContent='已识别：'+r.name+(r.fund?'（基金代码 '+r.fund+' → 跟踪指数）':'')+' · 数据源 baifenwei.com / getstockcheck.com';
+    }).catch(function(e){
+      $('result').innerHTML='<div class="card"><div class="err">生成失败：'+e.message+'。可能是网络或数据源临时不可用，稍后重试。</div></div>';
+    });
   }
-  // 打开时自动拉一次最新估值（失败则保留内置快照）
-  fetchOnline();
+
+  // 输入即自动生成（防抖 600ms）
+  var timer=null,lastRun='';
+  function onInput(){
+    var q=this.value.trim();
+    clearTimeout(timer);
+    if(!q){$('inputHint').textContent='支持指数代码、ETF基金代码、名称或拼音 · 输入后自动生成';return}
+    var r=resolve(q);
+    if(r)$('inputHint').textContent='已识别：'+r.name+' · 正在生成…';
+    else $('inputHint').textContent='继续输入…（支持 ETF 代码如 159655、指数代码如 000300）';
+    // 精确命中（基金代码/指数代码完整/名称完整）立即生成；否则防抖
+    var exact=r&&(r.fund||(/^\d{6}$/.test(q)&&BASE[q])||(GLOBAL[q.toUpperCase()])||r.name===q);
+    var delay=exact?200:600;
+    timer=setTimeout(function(){
+      if(q!==lastRun){lastRun=q;run(q)}
+    },delay);
+  }
+  $('codeInput').addEventListener('input',onInput);
+  $('goBtn').onclick=function(){clearTimeout(timer);run(this.value?$('codeInput').value:'000300')};
+  $('codeInput').onkeydown=function(e){if(e.key==='Enter'){clearTimeout(timer);run(this.value)}};
+  $('baseInput').oninput=function(){if(currentSlug&&cache[currentSlug])render(cache[currentSlug])};
+  window.addEventListener('resize',function(){if(currentSlug)draw()});
+
+  // 快捷标签
+  var quick=['159655','000300','000905','399006','513100','000852','000688'];
+  $('chips').innerHTML=quick.map(function(c){
+    var r=resolve(c);return '<span class="chip" data-c="'+c+'">'+(r?r.name:c)+'</span>'
+  }).join('');
+  $('chips').onclick=function(e){var c=e.target.getAttribute('data-c');if(c){$('codeInput').value=c;lastRun=c;clearTimeout(timer);run(c)}};
+
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(function(){});
+  // 支持 ?code=159655 直达分享
+  var initCode=new URLSearchParams(location.search).get('code');
+  if(initCode){$('codeInput').value=initCode;lastRun=initCode;run(initCode)}
+  else run('000300',true);
 })();
 </script>
 </body>
