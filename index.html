@@ -176,9 +176,11 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   };
   var $=function(id){return document.getElementById(id)};
   var cache={};
+  var pending={};
   var range='all';
   var PLAN_KEY='indexValuationPlanV1';
   var plan=loadPlan();
+  var loadingKeys={};
 
   function loadPlan(){
     try{var p=JSON.parse(localStorage.getItem(PLAN_KEY));if(p&&Array.isArray(p.items))return p}catch(e){}
@@ -210,6 +212,18 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     if(!it)return;
     it.lastDate='';savePlan();renderPlan();
   }
+  // 启动/刷新后自动补齐清单里所有指数的数据（内存缓存不持久化）
+  function hydratePlan(){
+    var need=plan.items.filter(function(it){return !cache[it.key]&&!loadingKeys[it.key]});
+    if(!need.length){renderPlan();return}
+    need.forEach(function(it){loadingKeys[it.key]=true});
+    renderPlan();
+    need.forEach(function(it){
+      var isG=!!(typeof GLOBAL_DATA!=='undefined'&&GLOBAL_DATA[it.key]);
+      fetchData(it.key,isG).then(function(){delete loadingKeys[it.key];renderPlan()})
+        .catch(function(){delete loadingKeys[it.key];renderPlan()});
+    });
+  }
   function renderPlan(){
     var box=$('planList');if(!box)return;
     $('planCount').textContent=plan.items.length+' 个指数';
@@ -221,7 +235,8 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       if(d){
         var s=analyze(d);pct=s.cur;grade=s.grade;
         amt=(Number($('baseInput').value)||0)*grade.mult;
-      }else{pct=null;grade={label:'待分析',c:'normal',mult:0};amt=0}
+      }else if(loadingKeys[it.key]){pct=null;grade={label:'抓取中…',c:'normal',mult:0};amt=0}
+      else{pct=null;grade={label:'待分析',c:'normal',mult:0};amt=0}
       var next=it.lastDate?addMonth(it.lastDate,1):'';
       return '<div class="plan-item">'+
         '<div class="plan-head"><div><span class="plan-name" data-go="'+it.key+'" style="cursor:pointer;color:var(--brand)">'+esc(it.name)+'</span>'+
@@ -289,22 +304,24 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         peSeries:g.peSeries,pbSeries:g.pbSeries,refs:g.refs,isPE:true};
       cache[slug]=d;return Promise.resolve(d);
     }
-    // A股指数：在线抓取 baifenwei
-    return fetch('https://baifenwei.com/index/'+slug+'/',{cache:'no-store'})
+    // A股指数：在线抓取 baifenwei（去重）
+    if(pending[slug]) return pending[slug];
+    pending[slug]=fetch('https://baifenwei.com/index/'+slug+'/',{cache:'no-store'})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()})
       .then(function(html){
         var m=html.match(/var d=(\[[\s\S]*?\]);/);
         if(!m) throw new Error('未找到历史数据');
         var arr=JSON.parse(m[1]);
         if(!arr.length) throw new Error('历史数据为空');
-        // 名称、当前PE/PB/PS、数据日
         var nameM=html.match(/<h1[^>]*>([^<]+)估值百分位<\/h1>/)||html.match(/<h1[^>]*>([^<]+)<\/h1>/);
         var dateM=html.match(/估值数据日：<[^>]*>([\d-]+)/);
         var peM=html.match(/PE[\s\S]{0,400}?>\s*([\d.]+)\s*</);
         var d={name:nameM?nameM[1].trim():slug,date:dateM?dateM[1]:arr[arr.length-1].date,
           pe:peM?Number(peM[1]):null,arr:arr};
         cache[slug]=d;return d;
-      });
+      }).then(function(d){delete pending[slug];return d})
+      .catch(function(e){delete pending[slug];throw e});
+    return pending[slug];
   }
 
   // 统计分析
@@ -582,6 +599,8 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   var initCode=new URLSearchParams(location.search).get('code');
   if(initCode){$('codeInput').value=initCode;lastRun=initCode;run(initCode)}
   else run('000300',true);
+  // 刷新/重进后自动抓取清单里所有指数的估值
+  hydratePlan();
 })();
 </script>
 </body>
