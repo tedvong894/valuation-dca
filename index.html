@@ -96,6 +96,12 @@
   .empty{text-align:center;color:var(--t3);padding:34px 12px;font-size:13px}
   .demo-tag{font-size:10px;color:#a86a3c;background:#fbf2e9;border:1px solid #ecd8c2;
     border-radius:4px;padding:1px 5px;margin-left:6px}
+  .src-tag{font-size:10px;color:#426995;background:#eef3f8;border:1px solid #d5dfe8;
+    border-radius:4px;padding:1px 5px;margin-left:6px}
+  .src-manual{font-size:10px;color:#8a929c;background:#f3f4f6;border:1px solid #e6e8eb;
+    border-radius:4px;padding:1px 5px;margin-left:6px}
+  .data-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3d7d63;margin-right:5px}
+  .data-dot.stale{background:#b5763e}
   .disclaimer{font-size:11.5px;color:var(--t3);line-height:1.7;margin-top:18px;
     border-top:1px solid var(--line);padding-top:12px}
   @media(max-width:600px){.wrap{padding:16px 12px}h1{font-size:18px}}
@@ -118,11 +124,16 @@
       </div>
       <div class="row">
         <button class="btn primary" id="addBtn">+ 新增指数</button>
-        <button class="btn" id="demoBtn">填入演示</button>
+        <button class="btn" id="loadAllBtn">载入常用指数</button>
+        <button class="btn" id="updateBtn">更新估值</button>
         <button class="btn" id="exportBtn">导出</button>
         <button class="btn" id="importBtn">导入</button>
         <input type="file" id="fileInput" accept="application/json" style="display:none">
       </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="hint" id="dataDate">数据加载中…</span>
+      <span class="hint" id="updateStatus"></span>
     </div>
     <div class="rule">
       <div class="r-add"><b>低估 · 增持 ×2</b>分位 &lt; 33%</div>
@@ -145,7 +156,8 @@
 
   <div class="disclaimer">
     估值分位只说明「相对自己历史贵不便宜」，不代表不会继续跌或一定涨；不同指数合理估值区间不同，不能横向比大小。
-    数据由你自行录入，平台不做实时行情判断。基金有风险，投资需谨慎；以上为知识科普工具，不构成投资建议。
+    在线估值来自公开网站（baifenwei.com，十年口径），仅作方法参考；手动录入的指数以你填的数据为准。
+    数据为快照非实时行情，基金有风险，投资需谨慎；以上为知识科普工具，不构成投资建议。
   </div>
 </div>
 
@@ -189,9 +201,30 @@
 
 <script>
 (function(){
-  var KEY='valuationDcaV1';
+  var KEY='valuationDcaV2';
   var $=function(id){return document.getElementById(id)};
-  var state={base:1000,items:[]};
+  var DATA_SRC='https://baifenwei.com/indices/';
+  var SNAPSHOT_DATE='2026-11-27';
+  // 内置估值快照（来源 baifenwei.com，十年历史百分位，数据日 2026-11-27）
+  // [名称, 代码, PE, PE分位, PB分位]
+  var SNAPSHOT=[
+    ['沪深300','000300',13.64,69.0,24.3],['中证500','000905',26.92,57.7,54.1],
+    ['上证50','000016',12.05,92.1,62.0],['深证成指','399001',24.22,32.5,15.7],
+    ['创业板指','399006',27.45,6.8,17.2],['中证红利','000922',9.32,88.5,62.4],
+    ['科创50','000688',99.81,71.5,76.2],['恒生指数','HSI',9.91,38.3,32.6],
+    ['恒生科技','HSTECH',16.44,1.5,0.3],['中证800','000906',15.06,65.3,29.4],
+    ['中证1000','000852',35.71,35.6,8.1],['中证金融','000934',9.12,87.9,42.6],
+    ['中证信息','000935',38.89,26.1,76.5],['中小100','399005',22.33,17.2,4.9],
+    ['中证消费','000932',27.44,38.5,5.0],['中证医药','000933',27.48,17.6,11.4],
+    ['中证军工','399967',51.69,11.1,29.7],['中证银行','399986',8.01,98.9,64.3],
+    ['中证白酒','399997',22.82,26.9,5.1],['中证传媒','399971',33.34,44.9,17.8],
+    ['证券公司','399975',12.14,1.4,1.9],['中证医疗','399989',27.09,10.8,8.2],
+    ['中证煤炭','399998',17.61,84.6,92.9],['中证食品','000807',22.62,25.8,4.7],
+    ['中证环保','000827',25.30,38.8,5.0],['养老产业','399812',14.99,18.0,2.0],
+    ['新能源','980017',59.80,23.6,61.7],['中证全指房地产','931775',null,99.8,5.1],
+    ['中证旅游','930633',null,80.0,7.7],['恒生医疗','HSHCI',24.54,24.8,30.2]
+  ];
+  var state={base:1000,items:[],dataDate:SNAPSHOT_DATE};
   var editing=null;
 
   function load(){
@@ -200,13 +233,37 @@
       if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.items)){state=d;}}
     }catch(e){}
     $('baseInput').value=state.base;
+    updateDateLabel();
   }
   function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+  function updateDateLabel(){
+    var d=state.dataDate||SNAPSHOT_DATE;
+    var today=new Date().toISOString().slice(0,10);
+    var stale=d<today;
+    $('dataDate').innerHTML='<span class="data-dot'+(stale?' stale':'')+'"></span>估值数据日：'+d+
+      '（来源 baifenwei.com · 十年分位口径）'+(stale?' · 建议点「更新估值」':'');
+  }
+  function mkItem(name,code,pe,pePct,pbPct){
+    return {name:name,code:code,metric:'PE',mode:'pct',pct:pePct,pe:pe,pbPct:pbPct,
+      metricChoice:'PE',source:'online',base:''};
+  }
+  function loadAll(){
+    if(state.items.length&&!confirm('将载入全部常用指数（已有个案保留），继续？'))return;
+    var has={};state.items.forEach(function(it){has[it.name]=1;});
+    var added=0;
+    SNAPSHOT.forEach(function(s){
+      if(!has[s[0]]){state.items.push(mkItem(s[0],s[1],s[2],s[3],s[4]));added++;}
+    });
+    render();
+    alert('已载入 '+added+' 个指数');
+  }
 
   function parseSeries(str){
     return String(str||'').split(/[\s,，、;；]+/).map(Number).filter(function(n){return isFinite(n)&&n>0});
   }
   function calcPct(it){
+    var m=it.metricChoice||it.metric||'PE';
+    if(m==='PB'&&it.pbPct!=null) return clamp(Number(it.pbPct));
     if(it.mode==='pct') return clamp(Number(it.pct));
     var arr=parseSeries(it.series),cur=Number(it.cur);
     if(!arr.length||!isFinite(cur)||cur<=0) return null;
@@ -236,7 +293,7 @@
   function render(){
     var box=$('list'),total=0,cnt={add:0,normal:0,reduce:0,na:0};
     if(!state.items.length){
-      box.innerHTML='<div class="card"><div class="empty">还没有指数。点右上「新增指数」开始，或点「填入演示」看效果。</div></div>';
+      box.innerHTML='<div class="card"><div class="empty">还没有指数。点「载入常用指数」一键拿到 30 个主流指数的估值，或点「+ 新增指数」自己填。</div></div>';
     }else{
       box.innerHTML=state.items.map(function(it,i){
         var pct=calcPct(it),r=classify(pct);
@@ -246,15 +303,23 @@
         cnt[r.key]++;
         var pos=pct===null?0:pct;
         var detail=it.mode==='series'?stats(it):'';
-        var curLine=it.mode==='pct'
-          ? '<div class="meta">'+esc(it.metric||'PE')+' · 当前历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>'
-          : '<div class="meta">'+esc(it.metric||'PE')+' · 当前值 <b>'+esc(it.cur)+'</b> · 历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>';
+        var m=it.metricChoice||it.metric||'PE';
+        var src=it.source==='online'
+          ? '<span class="src-tag">在线估值</span>'
+          : '<span class="src-manual">手动</span>';
+        var metricSwitch=(it.source==='online')
+          ? '<span class="item-code" style="cursor:pointer;color:var(--brand)" data-metric="'+i+'" title="点击切换 PE/PB 分位">['+m+'分位 ▾]</span>'
+          : '';
+        var valLine=it.source==='online'
+          ? '<div class="meta">PE <b>'+(it.pe==null?'—':it.pe)+'</b> · '+m+' 十年分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b>'+metricSwitch+'</div>'
+          : (it.mode==='pct'
+            ? '<div class="meta">'+esc(m)+' · 当前历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>'
+            : '<div class="meta">'+esc(m)+' · 当前值 <b>'+esc(it.cur)+'</b> · 历史分位 <b>'+(pct===null?'—':pct.toFixed(1)+'%')+'</b></div>');
         return '<div class="item" data-i="'+i+'">'+
           '<div class="item-head"><div><span class="item-name">'+esc(it.name)+'</span>'+
-          (it.code?'<span class="item-code">'+esc(it.code)+'</span>':'')+
-          (it.demo?'<span class="demo-tag">演示</span>':'')+'</div>'+
+          (it.code?'<span class="item-code">'+esc(it.code)+'</span>':'')+src+'</div>'+
           '<span class="badge '+r.cls+'">'+r.label+'</span></div>'+
-          curLine+detail+
+          valLine+detail+
           '<div class="scale"><div class="scale-bar"><div class="seg s1"></div><div class="seg s2"></div><div class="seg s3"></div>'+
           '<div class="pointer" style="left:'+pos.toFixed(2)+'%"></div></div>'+
           '<div class="scale-labels"><span>0% 便宜</span><span>33%</span><span>67%</span><span>100% 贵</span></div></div>'+
@@ -292,6 +357,14 @@
   function closePanel(){$('mask').classList.remove('on');editing=null;}
 
   $('addBtn').onclick=function(){openPanel(null)};
+  $('loadAllBtn').onclick=loadAll;
+  $('list').onclick=function(e){
+    var el=e.target.closest('[data-metric]');
+    if(el){e.stopPropagation();var i=+el.getAttribute('data-metric');
+      var it=state.items[i];it.metricChoice=(it.metricChoice==='PB')?'PE':'PB';render();return;}
+    var card=e.target.closest('.item');
+    if(card) openPanel(+card.getAttribute('data-i'));
+  };
   $('cancelBtn').onclick=closePanel;
   $('mask').onclick=function(e){if(e.target===$('mask'))closePanel()};
   $('fMode').onchange=syncMode;
@@ -312,15 +385,46 @@
   };
   $('baseInput').oninput=function(){state.base=Number(this.value)||0;render()};
 
-  $('demoBtn').onclick=function(){
-    if(state.items.length&&!confirm('将追加 2 条演示数据（虚构数字，仅看效果），继续？'))return;
-    state.items.push({name:'演示·沪深300',code:'000300',metric:'PE',mode:'pct',pct:22,demo:true,base:''});
-    state.items.push({name:'演示·中证500',code:'000905',metric:'PE',mode:'series',cur:'',
-      series:'',demo:true,base:''});
-    state.items[state.items.length-1].cur='18.0';
-    state.items[state.items.length-1].series='22,25,19,17,30,28,21,16,24,26,20,18,15,27,23';
-    render();
-  };
+  // 在线抓取最新估值分位（baifenwei.com，表格 data-v 属性）
+  function fetchOnline(){
+    $('updateStatus').textContent='正在更新…';
+    fetch(DATA_SRC,{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.text();
+    }).then(function(html){
+      var doc=new DOMParser().parseFromString(html,'text/html');
+      var rows=doc.querySelectorAll('table.indices-valuation-table tbody tr');
+      var map={};
+      rows.forEach(function(tr){
+        var a=tr.querySelector('.index-name a strong');
+        var tds=tr.querySelectorAll('td');
+        if(!a||tds.length<7) return;
+        var name=a.textContent.trim();
+        var date=tds[1].getAttribute('data-v')||'';
+        var pe=tds[2].getAttribute('data-v');
+        var pePct=tds[3].getAttribute('data-v');
+        var pbPct=tds[5].getAttribute('data-v');
+        map[name]={pe:pe==null?null:Number(pe),pePct:pePct==null?null:Number(pePct),
+          pbPct:pbPct==null?null:Number(pbPct),date:date};
+      });
+      var keys=Object.keys(map);
+      if(!keys.length) throw new Error('未解析到数据');
+      var n=0;
+      state.items.forEach(function(it){
+        var d=map[it.name];
+        if(d&&it.source==='online'){
+          it.pe=d.pe;it.pct=d.pePct;it.pbPct=d.pbPct;
+          if(d.date) state.dataDate=d.date;
+          n++;
+        }
+      });
+      render();updateDateLabel();
+      $('updateStatus').textContent='已更新 '+n+' 个指数 · '+new Date().toLocaleTimeString('zh-CN');
+    }).catch(function(err){
+      $('updateStatus').textContent='更新失败：'+err.message+'（可手动录入）';
+    });
+  }
+  $('updateBtn').onclick=fetchOnline;
   $('exportBtn').onclick=function(){
     var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);
@@ -336,7 +440,11 @@
     rd.readAsText(f);e.target.value='';
   };
 
-  load();render();
+  load();
+  if(!state.items.length){
+    SNAPSHOT.slice(0,6).forEach(function(s){state.items.push(mkItem(s[0],s[1],s[2],s[3],s[4]));});
+  }
+  render();updateDateLabel();
 
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('./sw.js').catch(function(){});
