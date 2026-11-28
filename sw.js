@@ -1,4 +1,4 @@
-const CACHE = 'dca-v2';
+const CACHE = 'dca-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -21,13 +21,17 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  var url = new URL(e.request.url);
+  // 跨域数据（估值网站）不缓存，直接走网络
+  if (url.origin !== self.location.origin) { e.respondWith(fetch(e.request)); return; }
+  // 同源页面：网络优先，保证 Dock 里打开的永远是最新版；断网回退缓存
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-      if (res && res.status === 200 && new URL(e.request.url).origin === self.location.origin) {
+    fetch(e.request).then(res => {
+      if (res && res.status === 200) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
       }
       return res;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => caches.match(e.request).then(hit => hit || caches.match('./index.html')))
   );
 });
