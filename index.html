@@ -129,6 +129,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   </div>
 
   <div class="disclaimer">
+    指标口径：PE-TTM（滚动市盈率，过去12个月盈利）、PB-LF（市净率，最新一期财报净资产），按指数估值通行标准。
     数据来源：baifenwei.com 公开估值页（近10年、周频样本），每周一个数据点。
     分位只描述「相对自身历史的位置」，不代表未来涨跌；不同指数估值中枢不同，不可横向比较。
     本工具为方法演示与纪律执行辅助，不构成投资建议。基金有风险，投资需谨慎。
@@ -227,7 +228,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         (it.code?'<span class="item-code">'+it.code+'</span>':'')+'</div>'+
         '<span class="badge b-'+grade.c+'">'+grade.label+'</span></div>'+
         '<div class="plan-grid">'+
-          '<div class="plan-cell"><div class="k">当前PE分位</div><div class="v">'+(pct===null?'—':num(pct)+'%')+'</div></div>'+
+          '<div class="plan-cell"><div class="k">当前PE-TTM分位</div><div class="v">'+(pct===null?'—':num(pct)+'%')+'</div></div>'+
           '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部(10年)</div></div>'+
           '<div class="plan-cell"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
           '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
@@ -343,7 +344,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   function analysisText(d,s){
     var out=[];
     var pos=s.cur<100/3?'历史低位':(s.cur<=200/3?'历史中位':'历史高位');
-    out.push('<p>当前 PE 分位 <b>'+num(s.cur)+'%</b>，处于近 10 年的<b>'+pos+'</b>（10 年均值 '+num(s.mean)+'%，中位数 '+num(s.median)+'%，区间 '+num(s.min)+'%–'+num(s.max)+'%）。这意味着过去十年里，约有 '+num(s.cur)+'% 的时间估值比现在更低。</p>');
+    out.push('<p>当前 PE-TTM 分位 <b>'+num(s.cur)+'%</b>，处于近 10 年的<b>'+pos+'</b>（10 年均值 '+num(s.mean)+'%，中位数 '+num(s.median)+'%，区间 '+num(s.min)+'%–'+num(s.max)+'%）。这意味着过去十年里，约有 '+num(s.cur)+'% 的时间估值比现在更低。</p>');
     var periods='近1年 '+num(s.r1)+'% · 近3年 '+num(s.r3)+'% · 近5年 '+num(s.r5)+'%';
     out.push('<p>缩短窗口看：<b>'+periods+'</b>。'+
       (s.r1!=null&&s.r5!=null&&Math.abs(s.r1-s.r5)>15
@@ -351,7 +352,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         : '各窗口结论相对一致，估值位置的判断比较稳健。')+'</p>');
     var tt=s.trend>8?'抬升':(s.trend<-8?'回落':'基本平稳');
     if(d.global){
-      out.push('<p>趋势上（近26周均值 对比 前26周均值），PE 分位<b>'+tt+'</b>（变动 '+(s.trend>0?'+':'')+num(s.trend)+' 个百分点），PE 绝对值变动 '+(s.ptTrend>0?'+':'')+num(s.ptTrend)+'%。当前 PE '+num(d.pe)+' 倍，10 年均值参考 '+num(d.refs&&d.refs.pe?d.refs.pe.mean:null)+' 倍，20% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p20:null)+'、80% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p80:null)+'。PE 与分位方向一致，说明估值的绝对水平和历史位置相互印证。</p>');
+      out.push('<p>趋势上（近26周均值 对比 前26周均值），PE-TTM 分位<b>'+tt+'</b>（变动 '+(s.trend>0?'+':'')+num(s.trend)+' 个百分点），PE-TTM 绝对值变动 '+(s.ptTrend>0?'+':'')+num(s.ptTrend)+'%。当前 PE-TTM '+num(d.pe)+' 倍，10 年均值参考 '+num(d.refs&&d.refs.pe?d.refs.pe.mean:null)+' 倍，20% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p20:null)+'、80% 分位线 '+num(d.refs&&d.refs.pe?d.refs.pe.p80:null)+'。PE-TTM 与分位方向一致，说明估值的绝对水平和历史位置相互印证。</p>');
     }else{
       var pt=s.ptTrend>0?'上行':(s.ptTrend<0?'下行':'震荡');
       out.push('<p>趋势上（近26周均值 对比 前26周均值），估值分位<b>'+tt+'</b>（变动 '+(s.trend>0?'+':'')+num(s.trend)+' 个百分点），同期指数点位<b>'+pt+'</b>（'+(s.ptTrend>0?'+':'')+num(s.ptTrend)+'%）。'+
@@ -442,14 +443,14 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge b-'+s.grade.c+'">'+s.grade.label+'</span>'+
         '<button class="btn sel'+(inPlan(currentKey&&currentKey.slug)?' on':'')+'" id="selBtn">'+(inPlan(currentKey&&currentKey.slug)?'✓ 已在清单':'＋ 加入定投清单')+'</button></span></div>'+
         '<div class="kpis">'+
-          '<div class="kpi"><div class="k">当前PE分位</div><div class="v">'+num(s.cur)+'<small>%</small></div></div>'+
+          '<div class="kpi"><div class="k">当前PE-TTM分位</div><div class="v">'+num(s.cur)+'<small>%</small></div></div>'+
           '<div class="kpi"><div class="k">10年均值分位</div><div class="v">'+num(s.mean)+'<small>%</small></div></div>'+
           '<div class="kpi"><div class="k">近1年样本内位置</div><div class="v">'+num(s.r1)+'<small>%</small></div></div>'+
-          '<div class="kpi"><div class="k">当前'+(d.global?'PE':'点位')+'</div><div class="v">'+num(d.global?d.pe:s.curPt,d.global?1:0)+'</div></div>'+
+          '<div class="kpi"><div class="k">当前'+(d.global?'PE-TTM':'点位')+'</div><div class="v">'+num(d.global?d.pe:s.curPt,d.global?1:0)+'</div></div>'+
         '</div>'+
       '</div>'+
       '<div class="card">'+
-        '<div class="row" style="justify-content:space-between"><div><h3 class="chart-title">'+(d.global?'PE 历史走势（周线）':'指数点位走势')+'</h3><p class="chart-sub">'+(d.global?'近10年 PE 绝对值 · 观察估值中枢':'近10年周收盘 · 观察价格所处位置')+'</p></div>'+
+        '<div class="row" style="justify-content:space-between"><div><h3 class="chart-title">'+(d.global?'PE-TTM 历史走势（周线）':'指数点位走势')+'</h3><p class="chart-sub">'+(d.global?'近10年 PE-TTM 绝对值 · 观察估值中枢':'近10年周收盘 · 观察价格所处位置')+'</p></div>'+
         '<div class="rangebar"><button data-r="1y">1年</button><button data-r="3y">3年</button><button data-r="5y">5年</button><button data-r="all" class="on">全部</button></div></div>'+
         '<canvas id="chartPoint"></canvas>'+
       '</div>'+
@@ -457,11 +458,11 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '<h3 class="chart-title">估值分位历史走势</h3>'+
         '<p class="chart-sub">绿=增持区(&lt;33%) · 灰=常规区(33–67%) · 橙=谨慎区(&gt;67%)</p>'+
         '<canvas id="chartPe"></canvas>'+
-        '<div class="legend"><span><i style="background:#3b5f85"></i>PE分位</span><span><i style="background:#9aa7b5"></i>PB分位</span></div>'+
+        '<div class="legend"><span><i style="background:#3b5f85"></i>PE-TTM分位</span><span><i style="background:#9aa7b5"></i>PB-LF分位</span></div>'+
       '</div>'+
       '<div class="card analysis">'+
         '<h3>分析建议</h3>'+analysisText(d,s)+
-        '<table><tr><th>窗口</th><th>PE分位</th><th>含义</th></tr>'+
+        '<table><tr><th>窗口</th><th>PE-TTM分位</th><th>含义</th></tr>'+
         '<tr><td>近1年</td><td>'+num(s.r1)+'%</td><td>'+cls(s.r1).label+'</td></tr>'+
         '<tr><td>近3年</td><td>'+num(s.r3)+'%</td><td>'+cls(s.r3).label+'</td></tr>'+
         '<tr><td>近5年</td><td>'+num(s.r5)+'%</td><td>'+cls(s.r5).label+'</td></tr>'+
