@@ -239,7 +239,8 @@
   function updateDateLabel(){
     var d=state.dataDate||SNAPSHOT_DATE;
     var today=new Date().toISOString().slice(0,10);
-    var stale=d<today;
+    var days=Math.floor((new Date(today)-new Date(d))/86400000);
+    var stale=days>3;
     $('dataDate').innerHTML='<span class="data-dot'+(stale?' stale':'')+'"></span>估值数据日：'+d+
       '（来源 baifenwei.com · 十年分位口径）'+(stale?' · 建议点「更新估值」':'');
   }
@@ -449,6 +450,8 @@
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('./sw.js').catch(function(){});
   }
+  // 打开时自动拉一次最新估值（失败则保留内置快照）
+  fetchOnline();
 })();
 </script>
 </body>
