@@ -293,15 +293,17 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       if(!g) return Promise.reject(new Error('暂无该指数的历史数据'));
       var n=g.dates.length;
       var arr=[];
+      var prices=g.priceSeries||[];
       for(var i=0;i<n;i++){
         var pe=g.peSeries[i],hist=g.peSeries.slice(0,i+1);
         var below=hist.filter(function(v){return v<=pe}).length;
         var pct=below/hist.length*100;
-        arr.push({date:g.dates[i],pe_pct:pct,pb_pct:50,point:pe});
+        arr.push({date:g.dates[i],pe_pct:pct,pb_pct:50,
+          point:prices[i]!=null?prices[i]:pe,peAbs:pe});
       }
-      // point 字段给 PE 绝对值；单独存 peSeries 供图表用
+      // point=指数价格；peAbs=PE绝对值（价格图与PE图分开）
       var d={name:g.name,date:g.dates[n-1],pe:g.pe,arr:arr,global:true,
-        peSeries:g.peSeries,pbSeries:g.pbSeries,refs:g.refs,isPE:true};
+        peSeries:g.peSeries,pbSeries:g.pbSeries,priceSeries:prices,refs:g.refs,isPE:true};
       cache[slug]=d;return Promise.resolve(d);
     }
     // A股指数：在线抓取 baifenwei（去重）
@@ -453,6 +455,10 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
 
   function render(d){
     var s=analyze(d);
+    function afterPrice(dd){
+      if(dd.global&&dd.priceSeries){for(var i=dd.priceSeries.length-1;i>=0;i--)if(dd.priceSeries[i]!=null)return dd.priceSeries[i]}
+      return dd.arr[dd.arr.length-1].point;
+    }
     $('result').innerHTML=
       '<div class="card">'+
         '<div class="ov-head"><div><h2 class="ov-name">'+d.name+'<span class="ov-code">'+d.code+'</span></h2>'+
@@ -463,13 +469,20 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
           '<div class="kpi"><div class="k">当前PE-TTM分位</div><div class="v">'+num(s.cur)+'<small>%</small></div></div>'+
           '<div class="kpi"><div class="k">10年均值分位</div><div class="v">'+num(s.mean)+'<small>%</small></div></div>'+
           '<div class="kpi"><div class="k">近1年样本内位置</div><div class="v">'+num(s.r1)+'<small>%</small></div></div>'+
-          '<div class="kpi"><div class="k">当前'+(d.global?'PE-TTM':'点位')+'</div><div class="v">'+num(d.global?d.pe:s.curPt,d.global?1:0)+'</div></div>'+
+          '<div class="kpi"><div class="k">当前'+(d.global?'价格':'点位')+'</div><div class="v">'+num(afterPrice(d),0)+'</div></div>'+
         '</div>'+
       '</div>'+
       '<div class="card">'+
-        '<div class="row" style="justify-content:space-between"><div><h3 class="chart-title">'+(d.global?'PE-TTM 历史走势（周线）':'指数点位走势')+'</h3><p class="chart-sub">'+(d.global?'近10年 PE-TTM 绝对值 · 观察估值中枢':'近10年周收盘 · 观察价格所处位置')+'</p></div>'+
+        '<div class="row" style="justify-content:space-between"><div><h3 class="chart-title">价格走势（周线）</h3><p class="chart-sub">'+(d.global?'指数收盘价 · 近10年':'指数点位 · 近10年周收盘')+'</p></div>'+
         '<div class="rangebar"><button data-r="1y">1年</button><button data-r="3y">3年</button><button data-r="5y">5年</button><button data-r="all" class="on">全部</button></div></div>'+
-        '<canvas id="chartPoint"></canvas>'+
+        '<canvas id="chartPrice"></canvas>'+
+      '</div>'+
+      '<div class="card">'+
+        '<h3 class="chart-title">PE-TTM 历史走势（周线）</h3>'+
+        '<p class="chart-sub">'+'PE-TTM 绝对值 · 观察估值中枢'+'</p>'+
+        (d.global
+          ? '<canvas id="chartPeAbs"></canvas>'
+          : '<div class="hint" style="padding:18px 0;line-height:1.8">当前 A 股数据源（baifenwei.com）只提供 PE 分位历史序列，不提供 PE 绝对值历史。<br>下方「估值分位历史走势」已完整呈现 PE-TTM 分位变化，可作为估值趋势的等价参考。<br>如需 A 股 PE 绝对值曲线，需更换数据源。</div>')+
       '</div>'+
       '<div class="card">'+
         '<h3 class="chart-title">估值分位历史走势</h3>'+
@@ -499,15 +512,20 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   function draw(){
     var d=cache[currentSlug];if(!d)return;
     var a=sliceData(d.arr);
-    var cp=$('chartPoint'),ce=$('chartPe');
+    var cp=$('chartPrice'),cpa=$('chartPeAbs'),ce=$('chartPe');
     if(!cp||!ce)return;
-    // 海外指数第一张图画 PE 绝对值；A股画点位
-    var series=d.global
-      ? [{data:a.map(function(x){return x.point}),color:'#3b5f85',width:2,fill:'rgba(59,95,133,.06)',dot:true}]
-      : [{data:a.map(function(x){return x.point}),color:'#3b5f85',width:2,fill:'rgba(59,95,133,.06)',dot:true}];
-    drawChart(cp,series,{height:200,labels:[fmtDate(a[0].date),fmtDate(a[a.length-1].date)],
-      fmt:function(v){return v.toFixed(d.global?1:0)}});
-    // 第二张：PE分位走势 + PB分位（海外用真实PB序列算分位）
+    var labels=[fmtDate(a[0].date),fmtDate(a[a.length-1].date)];
+    // 图1：价格走势（point=指数点位/收盘价）
+    drawChart(cp,[{data:a.map(function(x){return x.point}),color:'#3b5f85',width:2,
+      fill:'rgba(59,95,133,.06)',dot:true}],{height:200,labels:labels,
+      fmt:function(v){return v>=10000?(v/1000).toFixed(0)+'k':v.toFixed(0)}});
+    // 图2：PE-TTM 绝对值走势（仅海外有真实序列）
+    if(cpa){
+      var peAbs=a.map(function(x){return x.peAbs!=null?x.peAbs:null});
+      drawChart(cpa,[{data:peAbs,color:'#a86a3c',width:2,fill:'rgba(168,106,60,.06)',dot:true}],
+        {height:190,labels:labels,fmt:function(v){return v.toFixed(1)}});
+    }
+    // 图3：PE/PB 分位走势（带三档背景）
     var pbData;
     if(d.global&&d.pbSeries){
       var off=d.arr.length-a.length;
@@ -518,7 +536,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     }
     drawChart(ce,[{data:pbData,color:'#9aa7b5',width:1.5},
       {data:a.map(function(x){return x.pe_pct}),color:'#3b5f85',width:2,dot:true}],
-      {height:210,min:0,max:100,bands:true,labels:[fmtDate(a[0].date),fmtDate(a[a.length-1].date)],fmt:function(v){return v.toFixed(0)+'%'}});
+      {height:210,min:0,max:100,bands:true,labels:labels,fmt:function(v){return v.toFixed(0)+'%'}});
   }
 
   var currentSlug=null,currentKey=null;
