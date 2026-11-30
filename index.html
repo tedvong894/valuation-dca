@@ -111,9 +111,9 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     <div class="hint" id="inputHint" style="margin-top:8px">支持指数代码、ETF基金代码、名称或拼音 · 输入后自动生成</div>
     <div class="chips" id="chips"></div>
     <div style="margin-top:14px" class="row">
-      <label class="label" style="margin:0">月定投金额 ¥</label>
+      <label class="label" style="margin:0">默认月定投金额 ¥</label>
       <input id="baseInput" type="number" min="0" step="100" value="3000" style="width:120px">
-      <span class="hint">每月一次 · 低估×2 / 中估×1 / 高估×0.5</span>
+      <span class="hint">新加入清单的指数用此默认值 · 加入后可在清单里单独改</span>
     </div>
   </div>
 
@@ -122,7 +122,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   <div class="card" id="planCard">
     <div class="spread" style="justify-content:space-between">
       <div><h3 style="font-size:15px;margin:0">我的定投清单</h3>
-        <p class="chart-sub" style="margin:3px 0 0">选中指数后集中跟踪 · 月定投 ¥<span id="planBase">3000</span></p></div>
+        <p class="chart-sub" style="margin:3px 0 0">每只基金单独设定月定投金额 · 低估×2 / 中估×1 / 高估×0.5</p></div>
       <span class="hint" id="planCount">0 个指数</span>
     </div>
     <div id="planList"></div>
@@ -198,7 +198,10 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   function inPlan(key){return plan.items.some(function(x){return x.key===key})}
   function togglePlan(key,name,code){
     if(inPlan(key)){plan.items=plan.items.filter(function(x){return x.key!==key})}
-    else{plan.items.push({key:key,name:name,code:code,lastDate:''})}
+    else{
+      var def=Number($('baseInput').value)||3000;
+      plan.items.push({key:key,name:name,code:code,lastDate:'',base:def});
+    }
     savePlan();renderPlan();
     if(currentSlug)render(cache[currentSlug]);
   }
@@ -224,17 +227,18 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         .catch(function(){delete loadingKeys[it.key];renderPlan()});
     });
   }
+  function itemBase(it){return it.base!=null?it.base:(Number($('baseInput').value)||3000)}
   function renderPlan(){
     var box=$('planList');if(!box)return;
     $('planCount').textContent=plan.items.length+' 个指数';
-    $('planBase').textContent=$('baseInput').value||'3000';
     if(!plan.items.length){box.innerHTML='<div class="hint" style="padding:14px 0">尚未选中指数。在上方分析结果点「加入定投清单」即可跟踪。</div>';return}
     box.innerHTML=plan.items.map(function(it){
       var d=cache[it.key];
       var pct,grade,amt;
+      var base=itemBase(it);
       if(d){
         var s=analyze(d);pct=s.cur;grade=s.grade;
-        amt=(Number($('baseInput').value)||0)*grade.mult;
+        amt=base*grade.mult;
       }else if(loadingKeys[it.key]){pct=null;grade={label:'抓取中…',c:'normal',mult:0};amt=0}
       else{pct=null;grade={label:'待分析',c:'normal',mult:0};amt=0}
       var next=it.lastDate?addMonth(it.lastDate,1):'';
@@ -247,6 +251,11 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
           '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部(10年)</div></div>'+
           '<div class="plan-cell"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
           '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
+        '</div>'+
+        '<div class="row" style="margin-top:10px;font-size:12px;color:var(--t2)">'+
+          '<span>本基金月定投基准 ¥</span>'+
+          '<input type="number" min="0" step="100" value="'+base+'" data-base="'+it.key+'" style="width:100px;padding:5px 8px">'+
+          '<span class="hint">× '+grade.mult+' 倍 = 本月 '+money(amt)+'</span>'+
         '</div>'+
         '<div class="plan-ops">'+
           (it.lastDate
@@ -381,7 +390,10 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
          s.trend>0&&s.ptTrend<0?'点位下行但估值分位上行，往往意味着盈利下滑快于股价，需警惕"越跌越贵"。':
          '估值与点位没有明显背离，维持原有判断即可。')+'</p>');
     }
-    var g=s.grade,base=Number($('baseInput').value)||0,amt=base*g.mult;
+    var g=s.grade;
+    var pit=plan.items.filter(function(x){return x.key===currentKey.slug})[0];
+    var base=pit?itemBase(pit):(Number($('baseInput').value)||0);
+    var amt=base*g.mult;
     var rationale=g.key==='add'
       ? '分位低于 33%，按你定的规则属于低估区，执行增持、投入翻倍。'
       : (g.key==='reduce'?'分位高于 67%，按你定的规则属于高估区，执行谨慎、投入减半。':'分位处于 33%–67%，按你定的规则属于中估区，维持常规定投。');
@@ -587,6 +599,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   // 定投清单事件委托
   $('planList').onclick=function(e){
     var t=e.target;
+    if(t.tagName==='INPUT')return;
     var done=t.getAttribute('data-done'),undo=t.getAttribute('data-undo'),
         remove=t.getAttribute('data-remove'),go=t.getAttribute('data-go');
     if(done){markDone(done);return}
@@ -601,6 +614,24 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       var it=plan.items.filter(function(x){return x.key===go})[0];
       if(it){var q=it.code||go;$('codeInput').value=q;lastRun=q;clearTimeout(timer);run(q)}
       return;
+    }
+  };
+  // 每只基金单独设定月定投基准
+  $('planList').oninput=function(e){
+    var t=e.target,key=t.getAttribute&&t.getAttribute('data-base');
+    if(!key)return;
+    var it=plan.items.filter(function(x){return x.key===key})[0];
+    if(!it)return;
+    it.base=Number(t.value)||0;
+    savePlan();
+    // 只更新金额显示，不整块重绘（避免输入框失焦）
+    var cell=t.closest('.plan-item');
+    if(cell){
+      var d=cache[key];
+      if(d){var s=analyze(d);var hint=cell.querySelector('.row .hint');
+        if(hint)hint.textContent='× '+s.grade.mult+' 倍 = 本月 '+money(it.base*s.grade.mult)}
+      var cells=cell.querySelectorAll('.plan-cell .v');
+      if(d&&cells[2])cells[2].textContent=money(it.base*analyze(d).grade.mult);
     }
   };
   renderPlan();
