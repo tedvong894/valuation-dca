@@ -44,6 +44,13 @@ input:focus,select:focus{border-color:var(--brand)}
 .mini{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--t2)}
 .mini:hover{border-color:var(--brand);color:var(--brand)}
 .mini.done{background:#eaf4ef;border-color:#cfe3d7;color:var(--add)}
+.total-box{background:#f0f4f8;border:1px solid #d9e2ec;border-radius:8px;padding:13px 15px;margin-bottom:8px}
+.ret-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin-top:9px}
+.ret-cell{background:#f6f8fa;border-radius:6px;padding:7px 9px}
+.ret-cell .k{font-size:10.5px;color:var(--t3)}
+.ret-cell .v{font-size:13.5px;font-weight:650;margin-top:2px}
+.gain{color:#c0392b}.loss{color:#2e8b57}.flat{color:var(--t2)}
+.rec-note{font-size:11px;color:var(--t3);margin-top:7px;line-height:1.6}
 .hint{font-size:11.5px;color:var(--t3)}
 .label{font-size:12.5px;color:var(--t2);margin-bottom:6px;display:block}
 .searchbar{display:flex;gap:10px;flex-wrap:wrap}
@@ -125,6 +132,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         <p class="chart-sub" style="margin:3px 0 0">每只基金单独设定月定投金额 · 低估×2 / 中估×1 / 高估×0.5</p></div>
       <span class="hint" id="planCount">0 个指数</span>
     </div>
+    <div id="planTotal"></div>
     <div id="planList"></div>
   </div>
 
@@ -205,15 +213,50 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     savePlan();renderPlan();
     if(currentSlug)render(cache[currentSlug]);
   }
+  // 当前指数价格（海外用 priceSeries，A股用 point）
+  function currentPrice(d){
+    if(!d)return null;
+    if(d.global&&d.priceSeries){for(var i=d.priceSeries.length-1;i>=0;i--)if(d.priceSeries[i]!=null)return d.priceSeries[i]}
+    var a=d.arr;return a.length?a[a.length-1].point:null;
+  }
+  // 定投记录收益：按每次投入金额/当时价格折算份额，乘现价得市值
+  function itReturn(it){
+    var recs=it.records||[];if(!recs.length)return null;
+    var d=cache[it.key],price=currentPrice(d);if(!price)return null;
+    var invested=0,shares=0;
+    recs.forEach(function(r){
+      invested+=r.amount||0;
+      if(r.price>0&&r.amount>0)shares+=(r.amount/r.price);
+    });
+    var value=shares*price,pnl=value-invested;
+    return {invested:invested,value:value,pnl:pnl,rate:invested?pnl/invested*100:0,price:price};
+  }
+  function totalReturn(){
+    var inv=0,val=0,any=false;
+    plan.items.forEach(function(it){var r=itReturn(it);if(r){inv+=r.invested;val+=r.value;any=true}});
+    return any?{invested:inv,value:val,pnl:val-inv,rate:inv?(val-inv)/inv*100:0}:null;
+  }
+  function pnlHtml(r){
+    if(!r)return '<span style="color:var(--t3);font-weight:400">待记录</span>';
+    var cls=r.pnl>0?'gain':(r.pnl<0?'loss':'flat');
+    return '<span class="'+cls+'">'+(r.pnl>0?'+':'')+money(r.pnl)+'</span>';
+  }
   function markDone(key){
     var it=plan.items.filter(function(x){return x.key===key})[0];
     if(!it)return;
+    var d=cache[key],price=currentPrice(d);
+    var s=d?analyze(d):null;
+    var amount=s?itemBase(it)*s.grade.mult:itemBase(it);
+    if(!it.records)it.records=[];
+    it.records.push({date:today(),amount:amount,price:price,shares:price>0?amount/price:0});
     it.lastDate=today();savePlan();renderPlan();
   }
   function clearDone(key){
     var it=plan.items.filter(function(x){return x.key===key})[0];
     if(!it)return;
-    it.lastDate='';savePlan();renderPlan();
+    if(it.records&&it.records.length){it.records.pop();it.lastDate=it.records.length?it.records[it.records.length-1].date:''}
+    else it.lastDate='';
+    savePlan();renderPlan();
   }
   // 启动/刷新后自动补齐清单里所有指数的数据（内存缓存不持久化）
   function hydratePlan(){
@@ -231,7 +274,17 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   function renderPlan(){
     var box=$('planList');if(!box)return;
     $('planCount').textContent=plan.items.length+' 个指数';
-    if(!plan.items.length){box.innerHTML='<div class="hint" style="padding:14px 0">尚未选中指数。在上方分析结果点「加入定投清单」即可跟踪。</div>';return}
+    if(!plan.items.length){box.innerHTML='<div class="hint" style="padding:14px 0">尚未选中指数。在上方分析结果点「加入定投清单」即可跟踪。</div>';$('planTotal').innerHTML='';return}
+    // 总项：全部基金合计投入/市值/盈亏
+    var tr=totalReturn();
+    $('planTotal').innerHTML=tr?
+      '<div class="total-box"><div style="font-size:13px;font-weight:600">全部定投合计</div>'+
+      '<div class="ret-grid">'+
+        '<div class="ret-cell"><div class="k">累计投入</div><div class="v">'+money(tr.invested)+'</div></div>'+
+        '<div class="ret-cell"><div class="k">当前市值</div><div class="v">'+money(tr.value)+'</div></div>'+
+        '<div class="ret-cell"><div class="k">累计盈亏</div><div class="v">'+pnlHtml(tr)+'</div></div>'+
+        '<div class="ret-cell"><div class="k">收益率</div><div class="v '+(tr.rate>0?'gain':(tr.rate<0?'loss':'flat'))+'">'+(tr.rate>0?'+':'')+num(tr.rate)+'%</div></div>'+
+      '</div></div>':'';
     box.innerHTML=plan.items.map(function(it){
       var d=cache[it.key];
       var pct,grade,amt;
@@ -252,6 +305,13 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
           '<div class="plan-cell"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
           '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
         '</div>'+
+        '<div class="ret-grid">'+
+          '<div class="ret-cell"><div class="k">累计投入</div><div class="v">'+(itReturn(it)?money(itReturn(it).invested):'—')+'</div></div>'+
+          '<div class="ret-cell"><div class="k">当前市值</div><div class="v">'+(itReturn(it)?money(itReturn(it).value):'—')+'</div></div>'+
+          '<div class="ret-cell"><div class="k">累计盈亏</div><div class="v">'+pnlHtml(itReturn(it))+'</div></div>'+
+          '<div class="ret-cell"><div class="k">收益率</div><div class="v '+((itReturn(it)&&itReturn(it).rate>0)?'gain':((itReturn(it)&&itReturn(it).rate<0)?'loss':'flat'))+'">'+
+            (itReturn(it)?(itReturn(it).rate>0?'+':'')+num(itReturn(it).rate)+'%':'—')+'</div></div>'+
+        '</div>'+
         '<div class="row" style="margin-top:10px;font-size:12px;color:var(--t2)">'+
           '<span>本基金月定投基准 ¥</span>'+
           '<input type="number" min="0" step="100" value="'+base+'" data-base="'+it.key+'" style="width:100px;padding:5px 8px">'+
@@ -259,10 +319,12 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '</div>'+
         '<div class="plan-ops">'+
           (it.lastDate
-            ? '<span class="hint">上次定投 '+it.lastDate+' · 周期每月</span><button class="mini" data-undo="'+it.key+'">撤销</button>'
+            ? '<span class="hint">上次 '+it.lastDate+' 投入 '+(it.records&&it.records.length?money(it.records[it.records.length-1].amount):'—')+' · 共 '+(it.records?it.records.length:0)+' 笔</span>'+
+              '<button class="mini" data-undo="'+it.key+'">撤销上一笔</button>'
             : '<button class="mini" data-done="'+it.key+'">记录本次定投</button>')+
           '<button class="mini" data-remove="'+it.key+'">移出清单</button>'+
         '</div>'+
+        (it.records&&it.records.length?'<div class="rec-note">收益按每笔投入时的指数价格折算份额 × 现价估算，未计交易费用与分红，仅供参考。</div>':'')+
       '</div>';
     }).join('');
   }
