@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 jobs:
   update:
@@ -21,13 +22,35 @@ jobs:
         run: python3 scripts/update_global_data.py
 
       - name: 提交变更
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add global-data.js index.html
           if git diff --cached --quiet; then
             echo "数据无变化，无需提交"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
           else
             git commit -m "每日更新海外指数数据 $(TZ=Asia/Shanghai date +%F)"
             git push
+            echo "changed=1" >> "$GITHUB_OUTPUT"
           fi
+
+      # GitHub Pages 的构建偶尔会 errored，这里等一会儿确认，失败就手动补一次重建
+      - name: 确认 Pages 已重新发布
+        if: steps.commit.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          API="https://api.github.com/repos/${{ github.repository }}/pages/builds"
+          sleep 45
+          for i in 1 2 3 4 5 6 7 8; do
+            s=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/latest" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))")
+            echo "pages build: $s"
+            if [ "$s" = "built" ]; then exit 0; fi
+            if [ "$s" = "errored" ]; then
+              curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" "$API" > /dev/null
+              echo "re-triggered pages build"
+            fi
+            sleep 20
+          done
