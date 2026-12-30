@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 import urllib.parse
 
@@ -109,6 +110,17 @@ def fetch_em(secid):
         return {}
 
 
+def fetch_em_retry(secid, tries=3):
+    """东方财富偶发断连，重试几次"""
+    for i in range(tries):
+        r = fetch_em(secid)
+        if r:
+            return r
+        if i < tries - 1:
+            time.sleep(3 * (i + 1))
+    return {}
+
+
 # ---------- 3) 蛋卷当日快照 ----------
 def fetch_danjuan():
     out = {}
@@ -151,7 +163,7 @@ def main():
         prev = old.get(slug) or {}
         g = fetch_gsc(slug)
 
-        prices = fetch_em(secid)
+        prices = fetch_em_retry(secid)
         last_trade = max(prices) if prices else None
         if last_trade:
             print('  eastmoney last close:', last_trade, prices[last_trade])
@@ -202,7 +214,7 @@ def main():
             firstv = next((p for p in price_series if p is not None), None)
             price_series = [p if p is not None else firstv for p in price_series]
 
-        out[slug] = {
+        cand = {
             'name': name,
             'pe': pe_s[-1] if pe_s else None,
             'pb': pb_s[-1] if pb_s else None,
@@ -214,6 +226,17 @@ def main():
             'asof': dates[-1] if dates else None,
             'src': src,
         }
+        # 不允许用更旧的数据覆盖已有数据（数据源偶发抽风/断连时保住已有成果）
+        prev_asof = prev.get('asof') or (prev.get('dates') or [None])[-1] or ''
+        if prev_asof and (cand['asof'] or '') < prev_asof:
+            keep = dict(prev)
+            keep['name'] = name
+            keep['src'] = 'kept-' + prev.get('src', 'prev')
+            out[slug] = keep
+            print('  keep previous: cand asof %s < prev %s，保留旧数据' % (cand['asof'], prev_asof))
+            continue
+
+        out[slug] = cand
         print('  -> asof %s  pe %s  pb %s  points %d  src %s' %
               (out[slug]['asof'], out[slug]['pe'], out[slug]['pb'], len(dates), src))
 
@@ -221,7 +244,8 @@ def main():
         print('[error] no index updated, abort without writing')
         return 1
 
-    fresh = [k for k, v in out.items() if v.get('src') != 'stale']
+    fresh = [k for k, v in out.items()
+             if v.get('src') != 'stale' and not str(v.get('src', '')).startswith('kept-')]
     if not fresh:
         print('[skip] 所有数据源都不可用，保留原文件不写入')
         return 0
