@@ -338,7 +338,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '<span class="badge b-'+grade.c+'">'+grade.label+'</span></div>'+
         '<div class="plan-grid">'+
           '<div class="plan-cell"><div class="k">当前PE-TTM分位</div><div class="v">'+(pct===null?'—':num(pct)+'%')+'</div></div>'+
-          '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部(10年)<span style="font-weight:400;color:var(--t3);font-size:11px"> · 至'+(d&&d.date?d.date.slice(5):'—')+'</span>'+(d&&d.date&&daysSince(d.date)>=3?'<div style="font-size:10.5px;color:#b45309;font-weight:600">滞后 '+daysSince(d.date)+' 天</div>':'')+'</div></div>'+
+          '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部<span style="font-weight:400;color:var(--t3);font-size:11px">·至'+(d&&d.date?d.date.slice(5):'—')+'</span>'+(d&&d.date&&daysSince(d.date)>=3?'<div style="font-size:10.5px;color:#b45309;font-weight:600">滞后 '+daysSince(d.date)+' 天</div>':'')+'</div></div>'+
           '<div class="plan-cell" data-amt="'+it.key+'"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
           '<div class="plan-cell"><div class="k">上次定投</div><div class="v">'+(it.lastDate?it.lastDate:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
           '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">—</span>')+'</div></div>'+
