@@ -195,7 +195,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     return {items:[]};
   }
   function savePlan(){localStorage.setItem(PLAN_KEY,JSON.stringify(plan))}
-  function today(){return new Date().toISOString().slice(0,10)}
+  function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
   function addMonth(dateStr,n){
     var d=new Date(dateStr+'T00:00:00');
     var day=d.getDate();
@@ -220,24 +220,45 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     var a=d.arr;return a.length?a[a.length-1].point:null;
   }
   // 定投记录收益：按每次投入金额/当时价格折算份额，乘现价得市值
+  // 按日期找历史价格（用于补齐旧记录缺失的价格/份额）
+  function priceOn(dateStr,d){
+    if(!d)return null;
+    var a=d.arr||[],best=null;
+    for(var i=0;i<a.length;i++){
+      if(a[i].date<=dateStr){if(a[i].point>0)best=a[i].point}
+      else break;
+    }
+    if(best)return best;
+    if(d.global&&d.priceSeries){for(var j=0;j<d.priceSeries.length;j++)if(d.priceSeries[j]>0)return d.priceSeries[j]}
+    return null;
+  }
   function itReturn(it){
     var recs=it.records||[];if(!recs.length)return null;
-    var d=cache[it.key],price=currentPrice(d);if(!price)return null;
-    var invested=0,shares=0;
+    var d=cache[it.key]||null,price=currentPrice(d);
+    var invested=0,shares=0,dirty=false;
     recs.forEach(function(r){
-      invested+=r.amount||0;
-      if(r.price>0&&r.amount>0)shares+=(r.amount/r.price);
+      var amt=Number(r.amount)||0;invested+=amt;
+      var p=Number(r.price);
+      if(!(p>0)){p=priceOn(r.date,d)||0;if(p>0){r.price=p;r.shares=amt/p;dirty=true}}
+      if(p>0&&amt>0)shares+=amt/p;
     });
+    if(dirty)savePlan();
+    if(!(price>0)||!(shares>0))return {invested:invested,value:null,pnl:null,rate:null,price:price};
     var value=shares*price,pnl=value-invested;
     return {invested:invested,value:value,pnl:pnl,rate:invested?pnl/invested*100:0,price:price};
   }
   function totalReturn(){
-    var inv=0,val=0,any=false;
-    plan.items.forEach(function(it){var r=itReturn(it);if(r){inv+=r.invested;val+=r.value;any=true}});
-    return any?{invested:inv,value:val,pnl:val-inv,rate:inv?(val-inv)/inv*100:0}:null;
+    var inv=0,val=0,any=false,miss=0;
+    plan.items.forEach(function(it){
+      var r=itReturn(it);if(!r)return;
+      if(r.value==null){miss++;return}
+      inv+=r.invested;val+=r.value;any=true;
+    });
+    return any?{invested:inv,value:val,pnl:val-inv,rate:inv?(val-inv)/inv*100:0,miss:miss}:null;
   }
   function pnlHtml(r){
     if(!r)return '<span style="color:var(--t3);font-weight:400">待记录</span>';
+    if(r.pnl==null)return '<span style="color:var(--t3);font-weight:400">—</span>';
     var cls=r.pnl>0?'gain':(r.pnl<0?'loss':'flat');
     return '<span class="'+cls+'">'+(r.pnl>0?'+':'')+money(r.pnl)+'</span>';
   }
@@ -245,10 +266,11 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
     var it=plan.items.filter(function(x){return x.key===key})[0];
     if(!it)return;
     var d=cache[key],price=currentPrice(d);
+    if(!(price>0)){price=priceOn(today(),d)||0}
     var s=d?analyze(d):null;
     var amount=s?itemBase(it)*s.grade.mult:itemBase(it);
     if(!it.records)it.records=[];
-    it.records.push({date:today(),amount:amount,price:price,shares:price>0?amount/price:0});
+    it.records.push({date:today(),amount:amount,price:price||null,shares:price>0?amount/price:0});
     it.lastDate=today();savePlan();renderPlan();
   }
   function clearDone(key){
@@ -260,6 +282,17 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
   }
   // 启动/刷新后自动补齐清单里所有指数的数据（内存缓存不持久化）
   function hydratePlan(){
+    // 数据自愈：旧版清单若存的是基金代码/旧 key，自动改回指数 slug，避免永远抓不到数据
+    var fixed=false;
+    plan.items.forEach(function(it){
+      // 有「上次定投日期」却没有记录明细的旧数据：以记录为准，避免出现日期有、收益空
+      if(it.records&&it.records.length){var ld=it.records[it.records.length-1].date;if(ld&&ld!==it.lastDate){it.lastDate=ld;fixed=true}}
+      else if(it.lastDate){it.lastDate='';fixed=true}
+      if(cache[it.key]||BASE[it.key]||(typeof GLOBAL_DATA!=='undefined'&&GLOBAL_DATA[it.key]))return;
+      var r=resolve(it.code||it.name||it.key);
+      if(r&&r.slug&&r.slug!==it.key){if(cache[it.key])cache[r.slug]=cache[it.key];it.key=r.slug;fixed=true}
+    });
+    if(fixed)savePlan();
     var need=plan.items.filter(function(it){return !cache[it.key]&&!loadingKeys[it.key]});
     if(!need.length){renderPlan();return}
     need.forEach(function(it){loadingKeys[it.key]=true});
@@ -284,7 +317,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '<div class="ret-cell"><div class="k">当前市值</div><div class="v">'+money(tr.value)+'</div></div>'+
         '<div class="ret-cell"><div class="k">累计盈亏</div><div class="v">'+pnlHtml(tr)+'</div></div>'+
         '<div class="ret-cell"><div class="k">收益率</div><div class="v '+(tr.rate>0?'gain':(tr.rate<0?'loss':'flat'))+'">'+(tr.rate>0?'+':'')+num(tr.rate)+'%</div></div>'+
-      '</div></div>':'';
+      '</div>'+(tr.miss?'<div class="hint" style="margin-top:6px">另有 '+tr.miss+' 只暂未取到价格，未计入合计</div>':'')+'</div>':'';
     box.innerHTML=plan.items.map(function(it){
       var d=cache[it.key];
       var pct,grade,amt;
@@ -295,6 +328,7 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       }else if(loadingKeys[it.key]){pct=null;grade={label:'抓取中…',c:'normal',mult:0};amt=0}
       else{pct=null;grade={label:'待分析',c:'normal',mult:0};amt=0}
       var next=it.lastDate?addMonth(it.lastDate,1):'';
+      var rr=itReturn(it),recN=(it.records&&it.records.length)||0;
       return '<div class="plan-item">'+
         '<div class="plan-head"><div><span class="plan-name" data-go="'+it.key+'" style="cursor:pointer;color:var(--brand)">'+esc(it.name)+'</span>'+
         (it.code?'<span class="item-code">'+it.code+'</span>':'')+'</div>'+
@@ -302,15 +336,16 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
         '<div class="plan-grid">'+
           '<div class="plan-cell"><div class="k">当前PE-TTM分位</div><div class="v">'+(pct===null?'—':num(pct)+'%')+'</div></div>'+
           '<div class="plan-cell"><div class="k">历史区间</div><div class="v">全部(10年)</div></div>'+
-          '<div class="plan-cell"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
-          '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
+          '<div class="plan-cell" data-amt="'+it.key+'"><div class="k">本月建议</div><div class="v">'+money(amt)+'</div></div>'+
+          '<div class="plan-cell"><div class="k">上次定投</div><div class="v">'+(it.lastDate?it.lastDate:'<span style="color:var(--t3);font-weight:400">尚未定投</span>')+'</div></div>'+
+          '<div class="plan-cell"><div class="k">下次定投</div><div class="v">'+(next?next:'<span style="color:var(--t3);font-weight:400">—</span>')+'</div></div>'+
         '</div>'+
         '<div class="ret-grid">'+
-          '<div class="ret-cell"><div class="k">累计投入</div><div class="v">'+(itReturn(it)?money(itReturn(it).invested):'—')+'</div></div>'+
-          '<div class="ret-cell"><div class="k">当前市值</div><div class="v">'+(itReturn(it)?money(itReturn(it).value):'—')+'</div></div>'+
-          '<div class="ret-cell"><div class="k">累计盈亏</div><div class="v">'+pnlHtml(itReturn(it))+'</div></div>'+
-          '<div class="ret-cell"><div class="k">收益率</div><div class="v '+((itReturn(it)&&itReturn(it).rate>0)?'gain':((itReturn(it)&&itReturn(it).rate<0)?'loss':'flat'))+'">'+
-            (itReturn(it)?(itReturn(it).rate>0?'+':'')+num(itReturn(it).rate)+'%':'—')+'</div></div>'+
+          '<div class="ret-cell"><div class="k">累计投入</div><div class="v">'+(rr?money(rr.invested):'—')+'</div></div>'+
+          '<div class="ret-cell"><div class="k">当前市值</div><div class="v">'+((rr&&rr.value!=null)?money(rr.value):'—')+'</div></div>'+
+          '<div class="ret-cell"><div class="k">累计盈亏</div><div class="v">'+pnlHtml(rr)+'</div></div>'+
+          '<div class="ret-cell"><div class="k">收益率</div><div class="v '+((rr&&rr.rate>0)?'gain':((rr&&rr.rate<0)?'loss':'flat'))+'">'+
+            ((rr&&rr.rate!=null)?(rr.rate>0?'+':'')+num(rr.rate)+'%':'—')+'</div></div>'+
         '</div>'+
         '<div class="row" style="margin-top:10px;font-size:12px;color:var(--t2)">'+
           '<span>本基金月定投基准 ¥</span>'+
@@ -318,10 +353,9 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
           '<span class="hint">× '+grade.mult+' 倍 = 本月 '+money(amt)+'</span>'+
         '</div>'+
         '<div class="plan-ops">'+
-          (it.lastDate
-            ? '<span class="hint">上次 '+it.lastDate+' 投入 '+(it.records&&it.records.length?money(it.records[it.records.length-1].amount):'—')+' · 共 '+(it.records?it.records.length:0)+' 笔</span>'+
-              '<button class="mini" data-undo="'+it.key+'">撤销上一笔</button>'
-            : '<button class="mini" data-done="'+it.key+'">记录本次定投</button>')+
+          '<button class="mini" data-done="'+it.key+'">记录本次定投</button>'+
+          (recN?'<button class="mini" data-undo="'+it.key+'">撤销上一笔</button>':'')+
+          (recN?'<span class="hint">共 '+recN+' 笔 · 最近一笔 '+money(it.records[recN-1].amount)+'</span>':'<span class="hint">尚无记录，点左侧按钮记一笔</span>')+
           '<button class="mini" data-remove="'+it.key+'">移出清单</button>'+
         '</div>'+
         (it.records&&it.records.length?'<div class="rec-note">收益按每笔投入时的指数价格折算份额 × 现价估算，未计交易费用与分红，仅供参考。</div>':'')+
@@ -692,8 +726,8 @@ th{background:#fafbfc;color:var(--t2);font-weight:600;font-size:12px}
       var d=cache[key];
       if(d){var s=analyze(d);var hint=cell.querySelector('.row .hint');
         if(hint)hint.textContent='× '+s.grade.mult+' 倍 = 本月 '+money(it.base*s.grade.mult)}
-      var cells=cell.querySelectorAll('.plan-cell .v');
-      if(d&&cells[2])cells[2].textContent=money(it.base*analyze(d).grade.mult);
+      var ac=cell.querySelector('[data-amt] .v');
+      if(d&&ac)ac.textContent=money(it.base*analyze(d).grade.mult);
     }
   };
   renderPlan();
