@@ -2,8 +2,8 @@ name: 每日更新海外指数数据
 
 on:
   schedule:
-    # UTC 22:30 = 北京时间 06:30（美股收盘后、蛋卷更新估值后）
-    - cron: '30 22 * * *'
+    # UTC 00:10 = 北京时间 08:10（美股收盘后、蛋卷已更新当日估值）
+    - cron: '10 0 * * *'
   workflow_dispatch:
 
 permissions:
